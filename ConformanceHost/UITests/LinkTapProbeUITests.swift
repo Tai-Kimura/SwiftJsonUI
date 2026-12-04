@@ -71,6 +71,16 @@ final class LinkTapProbeUITests: XCTestCase {
         return out
     }
 
+    /// A point on a Label's link, from the Label's top-left: 20 pt past the
+    /// text before the link, on the first line. Both Labels are 20 pt system
+    /// text, leading, from their top (LinkTapProbeView; the codegen paste
+    /// sets the same font), and both links are longer than 20 pt.
+    private func linkPoint(_ lead: String) -> CGVector {
+        let font = UIFont.systemFont(ofSize: 20)
+        let x = (lead as NSString).size(withAttributes: [.font: font]).width + 20
+        return CGVector(dx: x, dy: font.lineHeight / 2)
+    }
+
     private func label(_ id: String) -> XCUIElement {
         app.descendants(matching: .any).matching(identifier: id).firstMatch
     }
@@ -92,20 +102,24 @@ final class LinkTapProbeUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.staticTexts["lt_ready"].waitForExistence(timeout: 15), "\(path): probe did not start")
 
-        for (id, linkKey, labelKey) in [("lt_url", "url", "urlLabel"), ("lt_range", "terms", "rangeLabel")] {
+        // lead: the Label's text before its link (lt_url's URL comes after
+        // "See "; lt_range's range starts the text)
+        for (id, linkKey, labelKey, lead) in [("lt_url", "url", "urlLabel", "See "), ("lt_range", "terms", "rangeLabel", "")] {
             let element = label(id)
             XCTAssertTrue(element.waitForExistence(timeout: 5), "\(path) \(id): not found")
             guard assertAppInFront("\(path) \(id) before the link tap") else { continue }
             let before = counts()
 
-            // On the link: the link's element if XCUITest reports one, else
-            // the Label's leading edge, where both links start.
+            // On the link: the link's element if XCUITest reports one (iOS 26),
+            // else a point on the link's first line, measured from the
+            // Label's leading edge past `lead` (iOS 17.5 and 18.6 report no
+            // link element; 5 % in from the edge landed on "See ").
             let link = element.links.firstMatch
             retap.tap("\(path) \(id) link", until: { safari.state == .runningForeground || (counts()[linkKey] ?? 0) != (before[linkKey] ?? 0) }, wait: safariBudget) {
                 if link.exists {
                     link.tap()
                 } else {
-                    element.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.5)).tap()
+                    element.coordinate(withNormalizedOffset: .zero).withOffset(linkPoint(lead)).tap()
                 }
             }
             // A detected URL goes to PartialAttributedText's own OpenURLAction,
