@@ -17,6 +17,13 @@
 //  OpenURLAction where the Label's own does not catch it — the readout counts
 //  it either way (`url=`), since the system would leave the app.
 //
+//  `-ltContainer keyboardScroll` puts the two Labels inside
+//  AdvancedKeyboardAvoidingScrollView (default `plain`: as they were). On
+//  iOS 17 a reader view the scroll view placed behind its content took the
+//  links' taps (ticket sjui-ios17-text-links-dead-inside-keyboard-avoiding-scrollview).
+//  A third Label (`lt_bare`) has a range with its own onClick and no onClick
+//  of its own — the shape the ticket reported.
+//
 
 import SwiftUI
 import SwiftJsonUI
@@ -36,14 +43,16 @@ final class LinkTapProbeData: ObservableObject {
     lazy var onUrlLabel: (() -> Void)? = { LinkTapLog.shared.bump("urlLabel") }
     lazy var onRangeLabel: (() -> Void)? = { LinkTapLog.shared.bump("rangeLabel") }
     lazy var onTerms: (() -> Void)? = { LinkTapLog.shared.bump("terms") }
+    lazy var onBare: (() -> Void)? = { LinkTapLog.shared.bump("bare") }
 }
 
 struct LinkTapProbeView: View {
     @ObservedObject private var log = LinkTapLog.shared
     @StateObject private var data = LinkTapProbeData()
     private let path = OnClickProbeView.arg("-ltPath", "dynamic")
+    private let container = OnClickProbeView.arg("-ltContainer", "plain")
 
-    static let layout = #"{"type":"View","orientation":"vertical","spacing":12,"width":"matchParent","child":[{"type":"Label","id":"lt_url","width":"matchParent","fontSize":20,"text":"See https://example.com/terms and some plain words","linkable":true,"onClick":"@{onUrlLabel}"},{"type":"Label","id":"lt_range","width":"matchParent","fontSize":20,"text":"Terms of Service and the rest of the text","partialAttributes":[{"range":"Terms of Service","onClick":"@{onTerms}"}],"onClick":"@{onRangeLabel}"}]}"#
+    static let layout = #"{"type":"View","orientation":"vertical","spacing":12,"width":"matchParent","child":[{"type":"Label","id":"lt_url","width":"matchParent","fontSize":20,"text":"See https://example.com/terms and some plain words","linkable":true,"onClick":"@{onUrlLabel}"},{"type":"Label","id":"lt_range","width":"matchParent","fontSize":20,"text":"Terms of Service and the rest of the text","partialAttributes":[{"range":"Terms of Service","onClick":"@{onTerms}"}],"onClick":"@{onRangeLabel}"},{"type":"Label","id":"lt_bare","width":"matchParent","fontSize":20,"text":"Open this link and the rest of the text","partialAttributes":[{"range":"Open this link","onClick":"@{onBare}"}]}]}"#
 
     private var layout: DynamicComponent? {
         try? JSONDecoder().decode(DynamicComponent.self, from: Data(Self.layout.utf8))
@@ -52,11 +61,22 @@ struct LinkTapProbeView: View {
     private var dynamicData: [String: Any] {
         ["onUrlLabel": { LinkTapLog.shared.bump("urlLabel") } as () -> Void,
          "onRangeLabel": { LinkTapLog.shared.bump("rangeLabel") } as () -> Void,
-         "onTerms": { LinkTapLog.shared.bump("terms") } as () -> Void]
+         "onTerms": { LinkTapLog.shared.bump("terms") } as () -> Void,
+         "onBare": { LinkTapLog.shared.bump("bare") } as () -> Void]
     }
 
     private var readout: String {
         log.counts.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: ",")
+    }
+
+    @ViewBuilder private var labels: some View {
+        if path == "codegen" {
+            LinkTapCodegenPaste(data: data)
+        } else if let layout {
+            DynamicView(component: layout, viewId: "lt", data: dynamicData)
+        } else {
+            Text("layout did not decode").accessibilityIdentifier("lt_decode_failed")
+        }
     }
 
     var body: some View {
@@ -64,12 +84,10 @@ struct LinkTapProbeView: View {
             Text("ready").accessibilityIdentifier("lt_ready")
             Text("counts[\(readout)]").font(.system(size: 8)).accessibilityIdentifier("lt_readout")
             Group {
-                if path == "codegen" {
-                    LinkTapCodegenPaste(data: data)
-                } else if let layout {
-                    DynamicView(component: layout, viewId: "lt", data: dynamicData)
+                if container == "keyboardScroll" {
+                    AdvancedKeyboardAvoidingScrollView { labels }
                 } else {
-                    Text("layout did not decode").accessibilityIdentifier("lt_decode_failed")
+                    labels
                 }
             }
             .environment(\.openURL, OpenURLAction { _ in
@@ -116,6 +134,19 @@ struct LinkTapCodegenPaste: View {
             }
                 .accessibilityAddTraits(.isButton)
                 .accessibilityIdentifier("lt_range")
+            // lt_bare: written to the shape of the two above (a range with
+            // its own onClick, no Label onClick), not pasted from sjui build
+            PartialAttributedText(
+                "Open this link and the rest of the text",
+                partialAttributes: [
+                    PartialAttribute(
+                        textPattern: "Open this link",
+                        onClick: { data.onBare?() }
+                    )
+                ],
+                textAlignment: .leading
+            )
+                .accessibilityIdentifier("lt_bare")
         }
         .font(.system(size: 20))
     }

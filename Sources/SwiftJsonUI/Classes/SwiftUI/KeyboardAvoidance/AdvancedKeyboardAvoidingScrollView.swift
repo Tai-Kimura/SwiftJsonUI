@@ -62,7 +62,6 @@ public struct AdvancedKeyboardAvoidingScrollView<Content: View>: View {
                     VStack(alignment: .leading, spacing: 0) {
                         content
                             .environment(\.selectBoxScrollProxy, proxy)
-                            .background(EnclosingScrollViewReader(box: scrollViewBox))
                             .background(
                                 GeometryReader { contentGeometry in
                                     Color.clear
@@ -86,6 +85,18 @@ public struct AdvancedKeyboardAvoidingScrollView<Content: View>: View {
                                 .frame(height: selectBoxPadding)
                                 .id("selectbox_spacer")
                         }
+
+                        // The view that finds the UIScrollView (EditingInsideScrollView)
+                        // sits beside the content, 0 × 0 and out of hit testing.
+                        // Behind the content (`.background`) it took the taps of the
+                        // content's Text links on iOS 17 — an AttributedString `.link`
+                        // (partialAttributes onClick, linkable) never reached openURL;
+                        // iOS 18 let them through (ticket
+                        // sjui-ios17-text-links-dead-inside-keyboard-avoiding-scrollview).
+                        EnclosingScrollViewReader(box: scrollViewBox)
+                            .frame(width: 0, height: 0)
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
                     }
                     // The content starts at the top of a viewport it does not
                     // fill (attribute_semantics gravityDefaults: top|start). The

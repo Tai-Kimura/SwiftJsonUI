@@ -13,7 +13,9 @@ import XCTest
 /// OpenURLAction hands http to the system) or the probe's OpenURLAction
 /// counts it.
 ///
-/// Opt-in, like the other probes: LINK_TAP_PROBE=1.
+/// Opt-in, like the other probes: LINK_TAP_PROBE=1. LINK_TAP_CONTAINER=
+/// keyboardScroll runs the same taps with the Labels inside
+/// AdvancedKeyboardAvoidingScrollView (default plain).
 ///
 /// Safari is waited for up to a BUDGET, not a guess (15 s): on the CI runner
 /// (Xcode 26.3, iOS 26.2) it came to the front 2.3 s after the tap on one
@@ -85,7 +87,8 @@ final class LinkTapProbeUITests: XCTestCase {
             print("LINK_TAP \(path): safari stopped before the path=\(gone ? 1 : 0)")
         }
         app = XCUIApplication()
-        app.launchArguments = ["-linkTapProbe", "-ltPath", path]
+        let container = ProcessInfo.processInfo.environment["LINK_TAP_CONTAINER"] ?? "plain"
+        app.launchArguments = ["-linkTapProbe", "-ltPath", path, "-ltContainer", container]
         app.launch()
         XCTAssertTrue(app.staticTexts["lt_ready"].waitForExistence(timeout: 15), "\(path): probe did not start")
 
@@ -138,6 +141,18 @@ final class LinkTapProbeUITests: XCTestCase {
             let offLink = counts()
             XCTAssertEqual((offLink[labelKey] ?? 0) - (onLink[labelKey] ?? 0), 1, "\(path) \(id): a tap past the link did not call the Label's onClick")
             XCTAssertEqual((offLink[linkKey] ?? 0) - (onLink[linkKey] ?? 0), 0, "\(path) \(id): a tap past the link called the link")
+        }
+        // A range with its own onClick on a Label with no onClick: the link only.
+        let bare = label("lt_bare")
+        XCTAssertTrue(bare.waitForExistence(timeout: 5), "\(path) lt_bare: not found")
+        if assertAppInFront("\(path) lt_bare before the link tap") {
+            let before = counts()
+            let link = bare.links.firstMatch
+            retap.tap("\(path) lt_bare link", until: { (counts()["bare"] ?? 0) != (before["bare"] ?? 0) }) {
+                if link.exists { link.tap() } else { bare.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.5)).tap() }
+            }
+            print("LINK_TAP \(path) lt_bare: bare=\((counts()["bare"] ?? 0) - (before["bare"] ?? 0)) link exposed=\(link.exists)")
+            XCTAssertEqual((counts()["bare"] ?? 0) - (before["bare"] ?? 0), 1, "\(path) lt_bare: a tap on the link did not call it (link exposed: \(link.exists))")
         }
         app.terminate()
     }
