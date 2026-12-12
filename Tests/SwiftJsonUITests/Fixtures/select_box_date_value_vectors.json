@@ -1,0 +1,33 @@
+{
+  "about": "The value a date SelectBox (selectItemType date) reports through onValueChange / writes back to selectedDate, and how it reads selectedDate / minimumDate / maximumDate. The value is fixed by datePickerMode and apart from dateStringFormat, which shapes the label only. Locale POSIX (en_US_POSIX / Locale.ROOT), Gregorian calendar, 24-hour clock, the device's time zone. Reading tries the mode's fixed pattern first, then dateStringFormat (the label's pattern, a transition fallback). parts are local wall-clock fields [year, month, day, hour, minute]; compare names the fields a case checks.",
+  "patterns": {
+    "date": "yyyy-MM-dd",
+    "time": "HH:mm",
+    "dateAndTime": "yyyy-MM-dd HH:mm"
+  },
+  "compare": {
+    "date": ["year", "month", "day"],
+    "time": ["hour", "minute"],
+    "dateAndTime": ["year", "month", "day", "hour", "minute"]
+  },
+  "format": [
+    {"mode": "date", "parts": [2026, 12, 13, 2, 0], "dateStringFormat": "yyyy/MM/dd", "value": "2026-12-13"},
+    {"mode": "date", "parts": [2026, 1, 5, 23, 59], "dateStringFormat": null, "value": "2026-01-05"},
+    {"mode": "time", "parts": [2026, 12, 13, 2, 0], "dateStringFormat": "H:mm", "value": "02:00"},
+    {"mode": "time", "parts": [2026, 12, 13, 14, 5], "dateStringFormat": "h:mm a", "value": "14:05"},
+    {"mode": "time", "parts": [2026, 12, 13, 0, 0], "dateStringFormat": null, "value": "00:00"},
+    {"mode": "dateAndTime", "parts": [2026, 12, 13, 2, 0], "dateStringFormat": "yyyy/MM/dd H:mm", "value": "2026-12-13 02:00"},
+    {"mode": "dateAndTime", "parts": [2026, 1, 5, 23, 59], "dateStringFormat": null, "value": "2026-01-05 23:59"}
+  ],
+  "parse": [
+    {"mode": "time", "text": "02:00", "dateStringFormat": null, "parts": [null, null, null, 2, 0]},
+    {"mode": "time", "text": "14:05", "dateStringFormat": "h:mm a", "parts": [null, null, null, 14, 5]},
+    {"mode": "time", "text": "2:00", "dateStringFormat": "H:mm", "parts": [null, null, null, 2, 0]},
+    {"mode": "date", "text": "2026-12-13", "dateStringFormat": "yyyy/MM/dd", "parts": [2026, 12, 13, null, null]},
+    {"mode": "date", "text": "2026/12/13", "dateStringFormat": "yyyy/MM/dd", "parts": [2026, 12, 13, null, null]},
+    {"mode": "dateAndTime", "text": "2026-12-13 02:00", "dateStringFormat": "yyyy/MM/dd H:mm", "parts": [2026, 12, 13, 2, 0]},
+    {"mode": "dateAndTime", "text": "2026/12/13 2:00", "dateStringFormat": "yyyy/MM/dd H:mm", "parts": [2026, 12, 13, 2, 0]},
+    {"mode": "date", "text": "", "dateStringFormat": null, "parts": null},
+    {"mode": "date", "text": "not a date", "dateStringFormat": "yyyy/MM/dd", "parts": null}
+  ]
+}

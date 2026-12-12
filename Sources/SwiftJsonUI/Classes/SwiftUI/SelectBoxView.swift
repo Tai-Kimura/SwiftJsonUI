@@ -463,9 +463,9 @@ public struct SelectBoxView: View {
                         .labelsHidden()
                         .accessibilityIdentifier("sjui_x7q_datePicker")
                         .onChange(of: selectedDate) { _, newValue in
-                            let formatter = AppLanguageDateFormat.formatter(dateStringFormat)
-                            dateText = formatter.string(from: newValue)
-                            onValueChange?(dateText)
+                            let picked = Self.labelAndValue(newValue, mode: datePickerMode, dateStringFormat: dateStringFormat)
+                            dateText = picked.label
+                            onValueChange?(picked.value)
                         }
                     }
                 }
@@ -561,6 +561,16 @@ public struct SelectBoxView: View {
                 .foregroundColor(caret.tintColor ?? .gray)
                 .font(.system(size: 12))
         }
+    }
+
+    /// A picked date as the box shows it (dateStringFormat, the app's language)
+    /// and as it reports it (the mode's fixed shape, SelectBoxDateValue): the
+    /// label never reaches onValueChange (a time under the default
+    /// "yyyy/MM/dd" lost its time).
+    static func labelAndValue(_ date: Date, mode: DatePickerMode, dateStringFormat: String,
+                              locale: Locale = AppLanguageDateFormat.locale()) -> (label: String, value: String) {
+        (AppLanguageDateFormat.formatter(dateStringFormat, locale: locale).string(from: date),
+         SelectBoxDateValue.string(from: date, mode: mode))
     }
 
     private var datePickerComponents: DatePickerComponents {

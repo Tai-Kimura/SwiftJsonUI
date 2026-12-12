@@ -172,6 +172,15 @@ open class SJUISelectBox: SJUIView, SheetViewDelegate {
         super.init(coder: aDecoder)
     }
     
+    /// The value shape of this picker's mode (a count-down timer reads as a time).
+    private var valueMode: SelectBoxView.DatePickerMode {
+        switch datePickerMode {
+        case .date: return .date
+        case .dateAndTime: return .dateTime
+        default: return .time
+        }
+    }
+
     private func setInitialValues(attr: JSON) {
         switch self.type {
         case .normal:
@@ -180,9 +189,12 @@ open class SJUISelectBox: SJUIView, SheetViewDelegate {
             if let format = attr["dateStringFormat"].string {
                 dateStringFormat = format
             }
-            maximumDate = attr["maximumDate"].string?.toDate(format: dateStringFormat)
-            minimumDate = attr["minimumDate"].string?.toDate(format: dateStringFormat)
-            _selectedDate = attr["selectedDate"].string?.toDate(format: dateStringFormat)
+            // the mode's fixed value shape first, then dateStringFormat (the
+            // label's), as the SwiftUI SelectBox reads them (SelectBoxDateValue)
+            let mode = valueMode
+            maximumDate = SelectBoxDateValue.date(from: attr["maximumDate"].string, mode: mode, displayFormat: dateStringFormat)
+            minimumDate = SelectBoxDateValue.date(from: attr["minimumDate"].string, mode: mode, displayFormat: dateStringFormat)
+            _selectedDate = SelectBoxDateValue.date(from: attr["selectedDate"].string, mode: mode, displayFormat: dateStringFormat)
         }
     }
     

@@ -234,15 +234,16 @@ public struct SelectBoxConverter {
         let dateStringFormat = component.dateStringFormat ?? "yyyy-MM-dd"
 
         // minimumDate / maximumDate / selectedDate
-        // The fixed internal shape, read the same on every device (a device
-        // on the Japanese calendar used to read "2026-10-04" as the imperial
-        // year 2026).
-        let dateFormatter = AppLanguageDateFormat.posixFormatter("yyyy-MM-dd")
+        // The mode's fixed value shape first (SelectBoxDateValue: POSIX, so a
+        // device on the Japanese calendar reads "2026-10-04" as 2026), then the
+        // declared dateStringFormat. It was yyyy-MM-dd for every mode: a time
+        // or a date and time lost its time.
         // All three are string|binding: interpolate before parsing, or a
         // bound date reaches DateFormatter as the literal "@{expr}".
         func parseDate(_ attr: AttrValue<String>?) -> Date? {
             guard let raw = attr?.rawRepresentation as? String else { return nil }
-            return dateFormatter.date(from: DynamicHelpers.processText(raw, data: data))
+            return SelectBoxDateValue.date(from: DynamicHelpers.processText(raw, data: data), mode: datePickerMode,
+                                           displayFormat: component.dateStringFormat)
         }
         let minimumDate = parseDate(attrs.minimumDate)
         let maximumDate = parseDate(attrs.maximumDate)
@@ -329,7 +330,10 @@ public struct SelectBoxConverter {
         }()
         // A date bound to a two-way Binding<String> is written back on a pick —
         // it followed the view model but a pick never reached it (ticket
-        // selectbox-selected-item-binding-is-read-once).
+        // selectbox-selected-item-binding-is-read-once). For a date the picked
+        // string is SelectBoxView's value, SelectBoxDateValue.string (the mode's
+        // fixed shape), so the write-back and the report carry that, never the
+        // label.
         let dateBinding: SwiftUI.Binding<String>? = selectItemType == .date
             ? DynamicBindingHelper.twoWay(attrs.selectedDate?.bindingString, data: data) : nil
         // The declared onClick, called from the user's pick — after the
