@@ -46,8 +46,6 @@ public enum SelectBoxDateValue {
         return device.date(from: text)
     }
 
-    /// The value's formatter: en_US_POSIX on the Gregorian calendar (a 24-hour
-    /// clock whatever the device's setting), in the device's time zone.
     /// A time field's minimum / maximum in effect on `day` (ticket
     /// 2026-12-13-selectbox-time-bounds-not-applied): each bound's hour and
     /// minute (Gregorian, the device's zone) on that day. A missing side is the
@@ -91,6 +89,8 @@ public enum SelectBoxDateValue {
         return calendar
     }
 
+    /// The value's formatter: en_US_POSIX on the Gregorian calendar (a 24-hour
+    /// clock whatever the device's setting), in the device's time zone.
     static func valueFormatter(_ mode: SelectBoxView.DatePickerMode) -> DateFormatter {
         let formatter = AppLanguageDateFormat.posixFormatter(pattern(for: mode))
         formatter.timeZone = TimeZone.current
