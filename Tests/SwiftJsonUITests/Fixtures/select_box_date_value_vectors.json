@@ -1,5 +1,5 @@
 {
-  "about": "The value a date SelectBox (selectItemType date) reports through onValueChange / writes back to selectedDate, and how it reads selectedDate / minimumDate / maximumDate. The value is fixed by datePickerMode and apart from dateStringFormat, which shapes the label only. Locale POSIX (en_US_POSIX / Locale.ROOT), Gregorian calendar, 24-hour clock, the device's time zone. Reading tries the mode's fixed pattern first, then dateStringFormat (the label's pattern, a transition fallback). parts are local wall-clock fields [year, month, day, hour, minute]; compare names the fields a case checks.",
+  "about": "The value a date SelectBox (selectItemType date) reports through onValueChange / writes back to selectedDate, and how it reads selectedDate / minimumDate / maximumDate. The value is fixed by datePickerMode and apart from dateStringFormat, which shapes the label only. Locale POSIX (en_US_POSIX / Locale.ROOT), Gregorian calendar, 24-hour clock, the device's time zone. Reading tries the mode's fixed pattern first, then dateStringFormat (the label's pattern, a transition fallback); parse is selectedDate's reading and bounds is minimumDate / maximumDate's, the same reading (a row that does not read is null: the platform's own fallback, such as today, is not checked here). parts are local wall-clock fields [year, month, day, hour, minute]; compare names the fields a case checks.",
   "patterns": {
     "date": "yyyy-MM-dd",
     "time": "HH:mm",
@@ -29,5 +29,16 @@
     {"mode": "dateAndTime", "text": "2026/12/13 2:00", "dateStringFormat": "yyyy/MM/dd H:mm", "parts": [2026, 12, 13, 2, 0]},
     {"mode": "date", "text": "", "dateStringFormat": null, "parts": null},
     {"mode": "date", "text": "not a date", "dateStringFormat": "yyyy/MM/dd", "parts": null}
+  ],
+  "bounds": [
+    {"mode": "time", "text": "22:00", "dateStringFormat": null, "parts": [null, null, null, 22, 0]},
+    {"mode": "time", "text": "22:00", "dateStringFormat": "h:mm a", "parts": [null, null, null, 22, 0]},
+    {"mode": "time", "text": "9:30", "dateStringFormat": "H:mm", "parts": [null, null, null, 9, 30]},
+    {"mode": "date", "text": "2026-01-31", "dateStringFormat": null, "parts": [2026, 1, 31, null, null]},
+    {"mode": "date", "text": "2026-01-31", "dateStringFormat": "yyyy/MM/dd", "parts": [2026, 1, 31, null, null]},
+    {"mode": "date", "text": "2026/01/31", "dateStringFormat": "yyyy/MM/dd", "parts": [2026, 1, 31, null, null]},
+    {"mode": "dateAndTime", "text": "2026-01-31 22:00", "dateStringFormat": null, "parts": [2026, 1, 31, 22, 0]},
+    {"mode": "dateAndTime", "text": "2026/01/31 22:00", "dateStringFormat": "yyyy/MM/dd HH:mm", "parts": [2026, 1, 31, 22, 0]},
+    {"mode": "time", "text": "not a time", "dateStringFormat": "H:mm", "parts": null}
   ]
 }

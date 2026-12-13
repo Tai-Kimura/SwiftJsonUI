@@ -51,6 +51,33 @@ public struct SelectBoxConverter {
     /// `(String)` handler over a bound index, a `(String, String)` one over a
     /// bound index and a `(String, Int)` one over anything else were not
     /// called.
+    /// The declared datePickerMode (date when none or not known).
+    static func datePickerMode(of component: DynamicComponent) -> SelectBoxView.DatePickerMode {
+        guard let mode = component.datePickerMode else { return .date }
+        switch DeclaredSpelling.lowered(mode, in: SelectBoxAttributes.DatePickerMode.declaredSpellings) {
+        case "time": return .time
+        case "datetime", "dateandtime": return .dateTime
+        default: return .date
+        }
+    }
+
+    /// minimumDate / maximumDate / selectedDate as convert reads them: the
+    /// mode's fixed value shape first (SelectBoxDateValue: POSIX, so a device on
+    /// the Japanese calendar reads "2026-10-04" as 2026), then the declared
+    /// dateStringFormat. It was yyyy-MM-dd for every mode: a time or a date and
+    /// time lost its time. All three are string|binding: interpolated before
+    /// parsing, or a bound date reaches DateFormatter as the literal "@{expr}".
+    static func dates(of component: DynamicComponent, data: [String: Any]) -> (minimum: Date?, maximum: Date?, selected: Date?) {
+        let attrs = component.typedAttributes(SelectBoxAttributes.self)
+        let mode = datePickerMode(of: component)
+        func parseDate(_ attr: AttrValue<String>?) -> Date? {
+            guard let raw = attr?.rawRepresentation as? String else { return nil }
+            return SelectBoxDateValue.date(from: DynamicHelpers.processText(raw, data: data), mode: mode,
+                                           displayFormat: component.dateStringFormat)
+        }
+        return (parseDate(attrs.minimumDate), parseDate(attrs.maximumDate), parseDate(attrs.selectedDate))
+    }
+
     static func reportPick(_ handler: String, id: String, picked: String, index: Int?, data: [String: Any]) {
         guard let name = DynamicEventHelper.handlerName(from: handler) else { return }
         switch data[name] {
@@ -210,14 +237,7 @@ public struct SelectBoxConverter {
         }()
 
         // datePickerMode
-        let datePickerMode: SelectBoxView.DatePickerMode = {
-            guard let mode = component.datePickerMode else { return .date }
-            switch DeclaredSpelling.lowered(mode, in: SelectBoxAttributes.DatePickerMode.declaredSpellings) {
-            case "time": return .time
-            case "datetime", "dateandtime": return .dateTime
-            default: return .date
-            }
-        }()
+        let datePickerMode = Self.datePickerMode(of: component)
 
         // datePickerStyle
         let datePickerStyle: SelectBoxView.DatePickerStyle = {
@@ -233,21 +253,11 @@ public struct SelectBoxConverter {
         // dateStringFormat
         let dateStringFormat = component.dateStringFormat ?? "yyyy-MM-dd"
 
-        // minimumDate / maximumDate / selectedDate
-        // The mode's fixed value shape first (SelectBoxDateValue: POSIX, so a
-        // device on the Japanese calendar reads "2026-10-04" as 2026), then the
-        // declared dateStringFormat. It was yyyy-MM-dd for every mode: a time
-        // or a date and time lost its time.
-        // All three are string|binding: interpolate before parsing, or a
-        // bound date reaches DateFormatter as the literal "@{expr}".
-        func parseDate(_ attr: AttrValue<String>?) -> Date? {
-            guard let raw = attr?.rawRepresentation as? String else { return nil }
-            return SelectBoxDateValue.date(from: DynamicHelpers.processText(raw, data: data), mode: datePickerMode,
-                                           displayFormat: component.dateStringFormat)
-        }
-        let minimumDate = parseDate(attrs.minimumDate)
-        let maximumDate = parseDate(attrs.maximumDate)
-        let selectedDate = parseDate(attrs.selectedDate)
+        // minimumDate / maximumDate / selectedDate (dates(of:data:))
+        let dates = Self.dates(of: component, data: data)
+        let minimumDate = dates.minimum
+        let maximumDate = dates.maximum
+        let selectedDate = dates.selected
 
         // minuteInterval
         let minuteInterval = component.minuteInterval ?? 1
