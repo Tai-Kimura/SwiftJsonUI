@@ -143,7 +143,7 @@ public struct SelectBoxAttributes {
     /// Date picker style
     public let datePickerStyle: AttrEnum<DatePickerStyle>?
 
-    /// Date string format. `dateFormat` folds here (sjui selectbox_converter.rb:132 reads `dateFormat || dateStringFormat`). [aliases: dateFormat]
+    /// The label's date pattern: it shapes the text the closed face shows and nothing else. The value — selectedDate, the write-back and onValueChange — keeps the mode's fixed pattern (see selectedDate); dateStringFormat is only the second pattern tried when reading selectedDate / minimumDate / maximumDate. `dateFormat` folds here (sjui selectbox_converter.rb:132 reads `dateFormat || dateStringFormat`). [aliases: dateFormat]
     public let dateStringFormat: String?
 
     /// Divider styling attributes
@@ -185,10 +185,10 @@ public struct SelectBoxAttributes {
     /// The largest size this component's text is drawn at, as a multiple of its declared fontSize (>= 1): drawn <= fontSize x maxFontScale on every face. Only with fontScaling (declared or the app default) true; absent: no cap beyond the OS one. iOS rounds it down to a Dynamic Type step (the largest step whose .body ratio is at most it); Android caps after its non-linear conversion; the web draws min(rem, px x maxFontScale).
     public let maxFontScale: Double?
 
-    /// Maximum date (yyyy-MM-dd format, binding supported)
+    /// Maximum date (binding supported). Read as selectedDate is: the mode's fixed pattern first — date "yyyy-MM-dd", time "HH:mm", dateAndTime "yyyy-MM-dd HH:mm", POSIX locale, 24-hour clock — then dateStringFormat. With datePickerMode time the "HH:mm" bound applies as that time on the day being picked (re-applied when the day changes); a pick outside the range becomes the nearer end, and onValueChange receives that end; a minimumDate later than maximumDate (a range over midnight) applies no bound, and a lone minimumDate or maximumDate bounds that side only. Cases: shared/core/select_box_date_value_vectors.json (bounds, timeBounds).
     public let maximumDate: AttrValue<String>?
 
-    /// Minimum date (yyyy-MM-dd format, binding supported)
+    /// Minimum date (binding supported). Read as selectedDate is: the mode's fixed pattern first — date "yyyy-MM-dd", time "HH:mm", dateAndTime "yyyy-MM-dd HH:mm", POSIX locale, 24-hour clock — then dateStringFormat. With datePickerMode time the "HH:mm" bound applies as that time on the day being picked (re-applied when the day changes); a pick outside the range becomes the nearer end, and onValueChange receives that end; a minimumDate later than maximumDate (a range over midnight) applies no bound, and a lone minimumDate or maximumDate bounds that side only. Cases: shared/core/select_box_date_value_vectors.json (bounds, timeBounds).
     public let minimumDate: AttrValue<String>?
 
     /// Minute interval for time picker
@@ -197,7 +197,7 @@ public struct SelectBoxAttributes {
     /// Allow multiple selection
     public let multiple: Bool?
 
-    /// Value change handler - binding only (@{functionName}). The handler receives the new value of the selection binding, the same on every platform: with selectedIndex bound it is the Int index (declare ((Int) -> Void)?, or ((String, Int) -> Void)? for viewId + index); with selectedItem / selectedValue bound it is the String item (declare ((String, String) -> Void)? for viewId + item). A lone (String) parameter is the selected item as a String, with selectedIndex bound too; the viewId comes only as the first of two parameters. (() -> Void)? receives nothing and the ViewModel reads the bound value back. `onValueChanged` folds here, as on Slider, Collection and CheckBox; it was declared as its own attribute, so the normalizer never folded it and sjui codegen called nothing for it (ticket sjui-selectbox-onvaluechanged-alias-is-never-called). [aliases: onValueChanged]
+    /// Value change handler - binding only (@{functionName}). The handler receives the new value of the selection binding, the same on every platform: with selectedIndex bound it is the Int index (declare ((Int) -> Void)?, or ((String, Int) -> Void)? for viewId + index); with selectedItem / selectedValue bound it is the String item (declare ((String, String) -> Void)? for viewId + item). A lone (String) parameter is the selected item as a String, with selectedIndex bound too; the viewId comes only as the first of two parameters. With selectItemType date the value is the date as a String in the mode's fixed pattern — date "yyyy-MM-dd", time "HH:mm", dateAndTime "yyyy-MM-dd HH:mm" — POSIX locale, 24-hour clock, never dateStringFormat's text (see selectedDate). (() -> Void)? receives nothing and the ViewModel reads the bound value back. `onValueChanged` folds here, as on Slider, Collection and CheckBox; it was declared as its own attribute, so the normalizer never folded it and sjui codegen called nothing for it (ticket sjui-selectbox-onvaluechanged-alias-is-never-called). [aliases: onValueChanged]
     public let onValueChange: AttrValue<Any>?
 
     /// Placeholder text (alias for prompt)
@@ -212,7 +212,7 @@ public struct SelectBoxAttributes {
     /// Select item type
     public let selectItemType: AttrEnum<SelectItemType>?
 
-    /// Initial selected date (yyyy-MM-dd format, two-way binding). No `default`: when it is absent no initial selection has been stated, and the closed face shows the prompt / hint / placeholder rather than today's date. Full ruling in attribute_semantics.json -> selectBoxDate.
+    /// Initial selected date (two-way binding). The value is the mode's fixed pattern — datePickerMode date "yyyy-MM-dd", time "HH:mm", dateAndTime "yyyy-MM-dd HH:mm" (one space, no "T") — in the POSIX locale (en_US_POSIX / Locale.ROOT), Gregorian calendar, 24-hour clock, the device's time zone, on every platform and apart from dateStringFormat: the write-back and onValueChange carry that string, never the label's text. Reading tries the fixed pattern first, then dateStringFormat (a transition fallback for values written in the label's pattern). Cases: shared/core/select_box_date_value_vectors.json. No `default`: when it is absent no initial selection has been stated, and the closed face shows the prompt / hint / placeholder rather than today's date. Full ruling in attribute_semantics.json -> selectBoxDate.
     public let selectedDate: AttrValue<String>?
 
     /// Initial selected index for normal picker (two-way binding) [binding: two-way]
