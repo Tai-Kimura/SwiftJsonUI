@@ -33,24 +33,6 @@ public struct SelectBoxConverter {
         component.selectItemType == "Date" ? .date : .normal
     }
 
-    /// onValueChange's call for a pick, by the closure the data holds for it
-    /// (the orchestrator's ruling on control-onclick-is-called-differently-on-every-path,
-    /// 1.9.0; selectbox_converter.rb's pick_invocation reads the same from the
-    /// declaration): `(String)` — the picked item, even with selectedIndex
-    /// bound; `(String, Int)` — the viewId and the index; `(String, String)` —
-    /// the viewId and the item; `(Int)` — the index; `()` — nothing. `index`
-    /// is the item's place in `items` (the bound selectedIndex once
-    /// SelectBoxView has written it), -1 for the prompt. A date has none: a
-    /// handler taking an Int is not called for it, and is named once in DEBUG
-    /// (the orchestrator's ruling, 1.9.0; the build names it too —
-    /// BindingValidatorCore.date_pick_handler_problem — and sjui writes an
-    /// `// ERROR:` comment where the call would be).
-    ///
-    /// It was `callWithValue` with the index where selectedIndex is bound and
-    /// the item otherwise, which tries `(String, T)`, `(T)`, `()`: a
-    /// `(String)` handler over a bound index, a `(String, String)` one over a
-    /// bound index and a `(String, Int)` one over anything else were not
-    /// called.
     /// The declared datePickerMode (date when none or not known).
     static func datePickerMode(of component: DynamicComponent) -> SelectBoxView.DatePickerMode {
         guard let mode = component.datePickerMode else { return .date }
@@ -78,6 +60,24 @@ public struct SelectBoxConverter {
         return (parseDate(attrs.minimumDate), parseDate(attrs.maximumDate), parseDate(attrs.selectedDate))
     }
 
+    /// onValueChange's call for a pick, by the closure the data holds for it
+    /// (the orchestrator's ruling on control-onclick-is-called-differently-on-every-path,
+    /// 1.9.0; selectbox_converter.rb's pick_invocation reads the same from the
+    /// declaration): `(String)` — the picked item, even with selectedIndex
+    /// bound; `(String, Int)` — the viewId and the index; `(String, String)` —
+    /// the viewId and the item; `(Int)` — the index; `()` — nothing. `index`
+    /// is the item's place in `items` (the bound selectedIndex once
+    /// SelectBoxView has written it), -1 for the prompt. A date has none: a
+    /// handler taking an Int is not called for it, and is named once in DEBUG
+    /// (the orchestrator's ruling, 1.9.0; the build names it too —
+    /// BindingValidatorCore.date_pick_handler_problem — and sjui writes an
+    /// `// ERROR:` comment where the call would be).
+    ///
+    /// It was `callWithValue` with the index where selectedIndex is bound and
+    /// the item otherwise, which tries `(String, T)`, `(T)`, `()`: a
+    /// `(String)` handler over a bound index, a `(String, String)` one over a
+    /// bound index and a `(String, Int)` one over anything else were not
+    /// called.
     static func reportPick(_ handler: String, id: String, picked: String, index: Int?, data: [String: Any]) {
         guard let name = DynamicEventHelper.handlerName(from: handler) else { return }
         switch data[name] {
