@@ -375,6 +375,8 @@ open class SJUISelectBox: SJUIView, SheetViewDelegate {
         case .normal:
             SheetView.sharedInstance().showPicker([_selectedIndex ?? 0], withDataSource: [items], forItem: items, inView: inView, canBack: canBack)
         case .date:
+            let opening = selectedDate ?? Date()
+            let bounds = pickerBounds(on: opening)
             if #available(iOS 14.0, *) {
                 let pickerStyle: UIDatePickerStyle
                 switch self.datePickerStyle {
@@ -387,9 +389,9 @@ open class SJUISelectBox: SJUIView, SheetViewDelegate {
                 case .inline:
                     pickerStyle = .inline
                 }
-                SheetView.sharedInstance().showDatePicker(mode: datePickerMode, style: pickerStyle, date: selectedDate ?? Date(), inView: inView, minimumDate: minimumDate, maximumDate: maximumDate, minuteInterval: minuteInterval, canBack: false, locale: SJUISelectBox.currentLocale)
+                SheetView.sharedInstance().showDatePicker(mode: datePickerMode, style: pickerStyle, date: opening, inView: inView, minimumDate: bounds.minimum, maximumDate: bounds.maximum, minuteInterval: minuteInterval, canBack: false, locale: SJUISelectBox.currentLocale)
             } else {
-                SheetView.sharedInstance().showDatePicker(mode: datePickerMode, date: selectedDate ?? Date(), inView: inView, minimumDate: minimumDate, maximumDate: maximumDate, minuteInterval: minuteInterval, canBack: false, locale: SJUISelectBox.currentLocale)
+                SheetView.sharedInstance().showDatePicker(mode: datePickerMode, date: opening, inView: inView, minimumDate: bounds.minimum, maximumDate: bounds.maximum, minuteInterval: minuteInterval, canBack: false, locale: SJUISelectBox.currentLocale)
             }
         }
         SheetView.sharedInstance().delegate = self
@@ -451,7 +453,18 @@ open class SJUISelectBox: SJUIView, SheetViewDelegate {
         selectBoxDelegate?.didItemSelected(view: self, isBack: false)
     }
     
+    /// The picker's range on `day`: a time's "HH:mm" minimum / maximum hold on
+    /// the day being picked (one side alone too; a range over midnight holds
+    /// nothing), as the SwiftUI SelectBox's (SelectBoxView.pickerBounds). A
+    /// date or a date and time keeps its bounds as declared.
+    func pickerBounds(on day: Date) -> (minimum: Date?, maximum: Date?) {
+        guard datePickerMode == .time else { return (minimumDate, maximumDate) }
+        return SelectBoxView.pickerBounds(mode: .time, minimum: minimumDate, maximum: maximumDate, on: day)
+    }
+
     open func didPickDate(_ date: Date) {
+        // a time outside its minimum / maximum settles on the nearer end
+        let date = datePickerMode == .time ? SelectBoxDateValue.clampTime(date, minimum: minimumDate, maximum: maximumDate) : date
         _selectedDate = date
         label.selected = true
         label.applyAttributedText(date.timeIntervalSince1970.toDateString(format: dateStringFormat, locale: SJUISelectBox.currentLocale))

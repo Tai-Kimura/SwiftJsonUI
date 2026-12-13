@@ -392,14 +392,14 @@ public struct SelectBoxView: View {
                                     selection: $selectedDate,
                                     datePickerMode: uiKitDatePickerMode,
                                     minuteInterval: minuteInterval,
-                                    minimumDate: minimumDate,
-                                    maximumDate: maximumDate,
+                                    minimumDate: pickerBounds.minimum,
+                                    maximumDate: pickerBounds.maximum,
                                     preferredStyle: uiKitDatePickerStyle
                                 )
                             } else {
                                 switch datePickerStyle {
                                 case .automatic:
-                                    if let min = minimumDate, let max = maximumDate {
+                                    if let min = pickerBounds.minimum, let max = pickerBounds.maximum {
                                         DatePicker(
                                             "Select Date",
                                             selection: $selectedDate,
@@ -420,11 +420,11 @@ public struct SelectBoxView: View {
                                         selection: $selectedDate,
                                         datePickerMode: uiKitDatePickerMode,
                                         minuteInterval: minuteInterval,
-                                        minimumDate: minimumDate,
-                                        maximumDate: maximumDate
+                                        minimumDate: pickerBounds.minimum,
+                                        maximumDate: pickerBounds.maximum
                                     )
                                 case .compact:
-                                    if let min = minimumDate, let max = maximumDate {
+                                    if let min = pickerBounds.minimum, let max = pickerBounds.maximum {
                                         DatePicker(
                                             "Select Date",
                                             selection: $selectedDate,
@@ -441,7 +441,7 @@ public struct SelectBoxView: View {
                                         .datePickerStyle(.compact)
                                     }
                                 case .graphical:
-                                    if let min = minimumDate, let max = maximumDate {
+                                    if let min = pickerBounds.minimum, let max = pickerBounds.maximum {
                                         DatePicker(
                                             "Select Date",
                                             selection: $selectedDate,
@@ -463,6 +463,12 @@ public struct SelectBoxView: View {
                         .labelsHidden()
                         .accessibilityIdentifier("sjui_x7q_datePicker")
                         .onChange(of: selectedDate) { _, newValue in
+                            // a time outside its minimum / maximum settles on the nearer end; the next change reports it
+                            let settled = Self.settle(newValue, mode: datePickerMode, minimum: minimumDate, maximum: maximumDate)
+                            guard settled == newValue else {
+                                selectedDate = settled
+                                return
+                            }
                             let picked = Self.labelAndValue(newValue, mode: datePickerMode, dateStringFormat: dateStringFormat)
                             dateText = picked.label
                             onValueChange?(picked.value)
@@ -561,6 +567,25 @@ public struct SelectBoxView: View {
                 .foregroundColor(caret.tintColor ?? .gray)
                 .font(.system(size: 12))
         }
+    }
+
+    /// The picker's range. A time's "HH:mm" minimum / maximum hold on the day
+    /// being picked (selectedDate's), so they are put on that day again when it
+    /// changes; one side alone holds too, a range over midnight holds nothing.
+    /// A date or a date and time keeps its bounds as declared.
+    private var pickerBounds: (minimum: Date?, maximum: Date?) {
+        Self.pickerBounds(mode: datePickerMode, minimum: minimumDate, maximum: maximumDate, on: selectedDate)
+    }
+
+    static func pickerBounds(mode: DatePickerMode, minimum: Date?, maximum: Date?, on day: Date) -> (minimum: Date?, maximum: Date?) {
+        guard mode == .time else { return (minimum, maximum) }
+        guard let range = SelectBoxDateValue.timeRange(minimum: minimum, maximum: maximum, on: day) else { return (nil, nil) }
+        return (range.lowerBound, range.upperBound)
+    }
+
+    /// Where a pick comes to rest: a time is held to its range on its own day; others are as picked.
+    static func settle(_ picked: Date, mode: DatePickerMode, minimum: Date?, maximum: Date?) -> Date {
+        mode == .time ? SelectBoxDateValue.clampTime(picked, minimum: minimum, maximum: maximum) : picked
     }
 
     /// A picked date as the box shows it (dateStringFormat, the app's language)

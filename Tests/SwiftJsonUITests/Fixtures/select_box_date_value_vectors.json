@@ -1,5 +1,5 @@
 {
-  "about": "The value a date SelectBox (selectItemType date) reports through onValueChange / writes back to selectedDate, and how it reads selectedDate / minimumDate / maximumDate. The value is fixed by datePickerMode and apart from dateStringFormat, which shapes the label only. Locale POSIX (en_US_POSIX / Locale.ROOT), Gregorian calendar, 24-hour clock, the device's time zone. Reading tries the mode's fixed pattern first, then dateStringFormat (the label's pattern, a transition fallback); parse is selectedDate's reading and bounds is minimumDate / maximumDate's, the same reading (a row that does not read is null: the platform's own fallback, such as today, is not checked here). parts are local wall-clock fields [year, month, day, hour, minute]; compare names the fields a case checks.",
+  "about": "The value a date SelectBox (selectItemType date) reports through onValueChange / writes back to selectedDate, and how it reads selectedDate / minimumDate / maximumDate. The value is fixed by datePickerMode and apart from dateStringFormat, which shapes the label only. Locale POSIX (en_US_POSIX / Locale.ROOT), Gregorian calendar, 24-hour clock, the device's time zone. Reading tries the mode's fixed pattern first, then dateStringFormat (the label's pattern, a transition fallback); parse is selectedDate's reading and bounds is minimumDate / maximumDate's, the same reading (a row that does not read is null: the platform's own fallback, such as today, is not checked here). timeBounds is a time field's minimumDate / maximumDate in effect: each \"HH:mm\" bound applies as that time on the day being picked (re-applied when the day changes); a pick outside the range becomes the nearer end, and value is what onValueChange reports; a minimum later than its maximum (a range over midnight) applies no bound. Every platform holds the same rule, Web included: its value helper brings a pick to the nearer end before onValueChange (the browser's min / max only mark a value :invalid), and a time field whose minimum is later than its maximum gets no min / max at all (HTML would read them as a range over midnight). parts are local wall-clock fields [year, month, day, hour, minute]; compare names the fields a case checks.",
   "patterns": {
     "date": "yyyy-MM-dd",
     "time": "HH:mm",
@@ -40,5 +40,15 @@
     {"mode": "dateAndTime", "text": "2026-01-31 22:00", "dateStringFormat": null, "parts": [2026, 1, 31, 22, 0]},
     {"mode": "dateAndTime", "text": "2026/01/31 22:00", "dateStringFormat": "yyyy/MM/dd HH:mm", "parts": [2026, 1, 31, 22, 0]},
     {"mode": "time", "text": "not a time", "dateStringFormat": "H:mm", "parts": null}
+  ],
+  "timeBounds": [
+    {"minimumDate": "22:00", "maximumDate": "23:30", "pick": "21:59", "value": "22:00"},
+    {"minimumDate": "22:00", "maximumDate": "23:30", "pick": "22:00", "value": "22:00"},
+    {"minimumDate": "22:00", "maximumDate": "23:30", "pick": "22:45", "value": "22:45"},
+    {"minimumDate": "22:00", "maximumDate": "23:30", "pick": "23:30", "value": "23:30"},
+    {"minimumDate": "22:00", "maximumDate": "23:30", "pick": "23:31", "value": "23:30"},
+    {"minimumDate": "22:00", "maximumDate": null, "pick": "08:00", "value": "22:00"},
+    {"minimumDate": null, "maximumDate": "09:00", "pick": "09:01", "value": "09:00"},
+    {"minimumDate": "23:00", "maximumDate": "01:00", "pick": "12:00", "value": "12:00"}
   ]
 }

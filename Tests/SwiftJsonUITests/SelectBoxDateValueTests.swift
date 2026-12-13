@@ -21,6 +21,14 @@ final class SelectBoxDateValueTests: XCTestCase {
         let format: [FormatRow]
         let parse: [ParseRow]
         let bounds: [ParseRow]
+        let timeBounds: [TimeBoundsRow]
+    }
+
+    private struct TimeBoundsRow: Decodable {
+        let minimumDate: String?
+        let maximumDate: String?
+        let pick: String
+        let value: String
     }
 
     private struct FormatRow: Decodable {
@@ -180,6 +188,120 @@ final class SelectBoxDateValueTests: XCTestCase {
             XCTAssertEqual(f.locale.identifier, "en_US_POSIX")
             XCTAssertEqual(f.calendar.identifier, .gregorian)
             XCTAssertEqual(f.timeZone, TimeZone.current)
+        }
+    }
+
+    // MARK: - timeBounds (a time field's minimumDate / maximumDate in effect)
+
+    /// The days a time is picked on: the bounds hold on whichever day it is.
+    private func days() throws -> [Date] {
+        [try date([2026, 12, 13, 0, 0]), try date([2027, 3, 1, 0, 0])]
+    }
+
+    /// `time` ("HH:mm") on `day`, as the wheel hands a pick back (the day kept, its hour and minute).
+    private func at(_ time: String, on day: Date) throws -> Date {
+        let t = try XCTUnwrap(SelectBoxDateValue.date(from: time, mode: .time), time)
+        let hm = calendar.dateComponents([.hour, .minute], from: t)
+        var parts = calendar.dateComponents([.year, .month, .day], from: day)
+        parts.hour = hm.hour
+        parts.minute = hm.minute
+        return try XCTUnwrap(calendar.date(from: parts))
+    }
+
+    private func bound(_ text: String?) -> Date? {
+        SelectBoxDateValue.date(from: text, mode: .time)
+    }
+
+    func testEveryTimeBoundsRowOnTheRangeAndClamp() throws {
+        let v = try vectors()
+        XCTAssertEqual(v.timeBounds.count, 8)
+        for day in try days() {
+            for row in v.timeBounds {
+                let picked = try at(row.pick, on: day)
+                let settled = SelectBoxDateValue.clampTime(picked, minimum: bound(row.minimumDate), maximum: bound(row.maximumDate))
+                XCTAssertEqual(SelectBoxDateValue.string(from: settled, mode: .time), row.value, "\(row) on \(day)")
+                XCTAssertTrue(calendar.isDate(settled, inSameDayAs: day), "\(row)")
+            }
+        }
+    }
+
+    /// The SwiftUI SelectBox: where a pick comes to rest (SelectBoxView.settle, what its onChange applies before
+    /// it reports), the value it reports, and the picker's range holding that pick.
+    func testEveryTimeBoundsRowOnTheSwiftUIBox() throws {
+        let v = try vectors()
+        for day in try days() {
+            for row in v.timeBounds {
+                let min = bound(row.minimumDate), max = bound(row.maximumDate)
+                let settled = SelectBoxView.settle(try at(row.pick, on: day), mode: .time, minimum: min, maximum: max)
+                XCTAssertEqual(SelectBoxView.labelAndValue(settled, mode: .time, dateStringFormat: "H:mm").value, row.value, "\(row)")
+                let range = SelectBoxView.pickerBounds(mode: .time, minimum: min, maximum: max, on: settled)
+                if let lower = range.minimum { XCTAssertLessThanOrEqual(lower, settled, "\(row)") }
+                if let upper = range.maximum { XCTAssertGreaterThanOrEqual(upper, settled, "\(row)") }
+                // a range over midnight holds nothing; any other row holds at least one side
+                XCTAssertEqual(range.minimum == nil && range.maximum == nil, min != nil && max != nil && min! > max!, "\(row)")
+            }
+        }
+    }
+
+    /// UIKit's SJUISelectBox made from its attributes: a pick (selectedDate, which goes through didPickDate) and
+    /// the range its sheet opens with.
+    func testEveryTimeBoundsRowOnUIKitsSelectBox() throws {
+        let v = try vectors()
+        for day in try days() {
+            for row in v.timeBounds {
+                var attr: [String: Any] = ["type": "SelectBox", "id": "box", "selectItemType": "Date", "datePickerMode": "time"]
+                if let min = row.minimumDate { attr["minimumDate"] = min }
+                if let max = row.maximumDate { attr["maximumDate"] = max }
+                let box = SJUISelectBox(attr: JSON(attr))
+                box.selectedDate = try at(row.pick, on: day)
+                let settled = try XCTUnwrap(box.selectedDate)
+                XCTAssertEqual(SelectBoxDateValue.string(from: settled, mode: .time), row.value, "\(row)")
+                let range = box.pickerBounds(on: settled)
+                if let lower = range.minimum { XCTAssertLessThanOrEqual(lower, settled, "\(row)") }
+                if let upper = range.maximum { XCTAssertGreaterThanOrEqual(upper, settled, "\(row)") }
+            }
+        }
+    }
+
+    func testTimeBoundsAreTheSameInEveryLanguageAndClock() throws {
+        let v = try vectors()
+        let locales = ["ja_JP", "en_US", "en_GB", "ja_JP@calendar=japanese"].map(Locale.init(identifier:))
+        let day = try days()[0]
+        for row in v.timeBounds {
+            let settled = SelectBoxView.settle(try at(row.pick, on: day), mode: .time, minimum: bound(row.minimumDate), maximum: bound(row.maximumDate))
+            for locale in locales {
+                XCTAssertEqual(SelectBoxView.labelAndValue(settled, mode: .time, dateStringFormat: "h:mm a", locale: locale).value, row.value,
+                               "\(row) in \(locale.identifier)")
+            }
+        }
+    }
+
+    func testTheTimeRangeIsPutOnTheDayBeingPickedAgainWhenTheDayChanges() throws {
+        let min = bound("22:00"), max = bound("23:30")
+        for day in try days() + [try date([2000, 1, 1, 0, 0])] {
+            let range = SelectBoxView.pickerBounds(mode: .time, minimum: min, maximum: max, on: try at("12:00", on: day))
+            let lower = try XCTUnwrap(range.minimum), upper = try XCTUnwrap(range.maximum)
+            XCTAssertTrue(calendar.isDate(lower, inSameDayAs: day))
+            XCTAssertTrue(calendar.isDate(upper, inSameDayAs: day))
+            XCTAssertEqual(calendar.dateComponents([.hour, .minute], from: lower), DateComponents(hour: 22, minute: 0))
+            XCTAssertEqual(calendar.dateComponents([.hour, .minute], from: upper), DateComponents(hour: 23, minute: 30))
+        }
+        // one side alone: the other end is the day's start or end
+        let day = try days()[0]
+        let onlyMin = SelectBoxView.pickerBounds(mode: .time, minimum: min, maximum: nil, on: day)
+        XCTAssertEqual(calendar.dateComponents([.hour, .minute], from: try XCTUnwrap(onlyMin.maximum)), DateComponents(hour: 23, minute: 59))
+        let onlyMax = SelectBoxView.pickerBounds(mode: .time, minimum: nil, maximum: max, on: day)
+        XCTAssertEqual(try XCTUnwrap(onlyMax.minimum), calendar.startOfDay(for: day))
+    }
+
+    func testADateAndADateAndTimeKeepTheirBoundsAsDeclared() throws {
+        let min = try date([2026, 1, 31, 22, 0]), max = try date([2026, 2, 1, 1, 0])
+        for m in [SelectBoxView.DatePickerMode.date, .dateTime] {
+            let range = SelectBoxView.pickerBounds(mode: m, minimum: min, maximum: max, on: try date([2026, 12, 13, 0, 0]))
+            XCTAssertEqual(range.minimum, min)
+            XCTAssertEqual(range.maximum, max)
+            let picked = try date([2026, 3, 1, 0, 0])
+            XCTAssertEqual(SelectBoxView.settle(picked, mode: m, minimum: min, maximum: max), picked)
         }
     }
 }
