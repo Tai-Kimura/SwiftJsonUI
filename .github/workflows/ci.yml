@@ -38,7 +38,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
-      JSONUI_CLI_MANIFEST_REF: 9e2199295dc69cfc2001c52c2c0e8d61d00efa55 # jsonui-cli v2.6.8 (= 9e2199295): a date SelectBox reports its mode's fixed value; dateStringFormat shapes the label only; a time field's bounds apply on the day picked
+      JSONUI_CLI_MANIFEST_REF: 940d0d805f3cea8880ad0f6808048ac6577dcf9f # jsonui-cli v2.6.8 (= 940d0d805): a date SelectBox reports its mode's fixed value; dateStringFormat shapes the label only; a time field's bounds apply on the day picked
     steps:
       - uses: actions/checkout@v4
       - name: Verify sha256 against pinned manifest
