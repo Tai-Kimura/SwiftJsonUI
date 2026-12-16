@@ -1014,9 +1014,17 @@ extension JSON {
         }
     }
     
+    /// A layout's length, size or ratio. A number (a Bool as 1 / 0, as
+    /// before), or a string that is a decimal (JsonUINumber: "1.5" reads,
+    /// " 2 ", "1e3", "1.5px" do not). Read through Double, so 1.1 is 1.1 and
+    /// not Float's 1.100000023… (10.48.0; until then a string read as nil, and
+    /// the attribute was dropped).
     public var cgFloat: CGFloat? {
         get {
-            return self.number?.floatValue == nil ? nil : CGFloat(self.number!.floatValue)
+            if self.type == .string, let s = self.object as? String {
+                return JsonUINumber.parse(s).map { CGFloat($0) }
+            }
+            return self.number.map { CGFloat($0.doubleValue) }
         }
         set {
             if newValue != nil {
@@ -1027,9 +1035,11 @@ extension JSON {
         }
     }
     
+    /// `cgFloat`, or 0 when it is nil (a string that is not a decimal reads
+    /// 0, as any non-number did).
     public var cgFloatValue: CGFloat {
         get {
-            return CGFloat(self.numberValue.floatValue)
+            return self.cgFloat ?? 0
         }
         set {
             self.object = NSNumber(value: Float(newValue))

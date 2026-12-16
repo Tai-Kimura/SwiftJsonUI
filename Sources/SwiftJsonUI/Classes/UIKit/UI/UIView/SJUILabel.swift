@@ -352,9 +352,9 @@ open class SJUILabel: UILabel {
                     edgeInsets.append(CGFloat(truncating: n))
                 }
             }
-        } else if let insets = attr["edgeInset"].arrayObject as? [CGFloat] {
+        } else if let insets = UIViewDisposure.lengthsFrom(attr: attr["edgeInset"]) {
             edgeInsets = insets
-        } else if let paddings = attr["paddings"].arrayObject as? [CGFloat] {
+        } else if let paddings = UIViewDisposure.lengthsFrom(attr: attr["paddings"]) {
             // Fall back to paddings for Label internal padding
             edgeInsets = paddings
         } else if let singlePadding = attr["paddings"].cgFloat ?? attr["padding"].cgFloat {

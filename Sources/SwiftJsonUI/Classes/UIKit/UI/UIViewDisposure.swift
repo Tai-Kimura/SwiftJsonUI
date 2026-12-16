@@ -1367,6 +1367,20 @@ public class UILayoutConstraintInfo {
         return size
     }
     
+    /// The items of a paddings / margins array, each read as `cgFloat` (a
+    /// number, or a decimal string: ["8", 16] is [8, 16]); nil when it is not
+    /// an array or an item does not read. Until 10.48.0 the array was cast
+    /// `as? [CGFloat]`, so one string item dropped the whole array.
+    public class func lengthsFrom(attr: JSON) -> [CGFloat]? {
+        guard let items = attr.array else { return nil }
+        var lengths: [CGFloat] = []
+        for item in items {
+            guard let length = item.cgFloat else { return nil }
+            lengths.append(length)
+        }
+        return lengths
+    }
+
     public class func paddingsFrom(attr: JSON) -> [CGFloat?] {
         let viewPaddings: [CGFloat?]
         // Support "padding" or "paddings" as single value (all sides)
@@ -1377,7 +1391,7 @@ public class UILayoutConstraintInfo {
             let bottom = attr["paddingBottom"].cgFloat ?? attr["bottomPadding"].cgFloat ?? singlePadding
             let right = attr["paddingEnd"].cgFloat ?? attr["paddingRight"].cgFloat ?? attr["rightPadding"].cgFloat ?? singlePadding
             return [top, left, bottom, right]
-        } else if let paddings = attr["paddings"].arrayObject as? [CGFloat] {
+        } else if let paddings = lengthsFrom(attr: attr["paddings"]) {
             switch (paddings.count) {
             case 0:
                 // RTL-aware: paddingStart/paddingEnd take precedence over paddingLeft/paddingRight
@@ -1431,7 +1445,7 @@ public class UILayoutConstraintInfo {
     
     public class func marginsFrom(attr: JSON) -> [CGFloat?] {
         let viewMargins: [CGFloat?]
-        if let margins = attr["margins"].arrayObject as? [CGFloat] {
+        if let margins = lengthsFrom(attr: attr["margins"]) {
             switch (margins.count) {
             case 0:
                 // RTL-aware: startMargin/endMargin take precedence over leftMargin/rightMargin
