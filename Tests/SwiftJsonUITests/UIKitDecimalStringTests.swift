@@ -32,17 +32,17 @@ final class UIKitDecimalStringTests: XCTestCase {
     }
 
     func testSizeReadsADecimalStringAndKeepsItsKeywords() {
-        XCTAssertEqual(UIViewDisposure.sizeFrom(attr: JSON("100")), 100)
-        XCTAssertEqual(UIViewDisposure.sizeFrom(attr: JSON("matchParent")), UILayoutConstraintInfo.LayoutParams.matchParent.rawValue)
-        XCTAssertNil(UIViewDisposure.sizeFrom(attr: JSON("100px")))
+        XCTAssertEqual(UILayoutConstraintInfo.sizeFrom(attr: JSON("100")), 100)
+        XCTAssertEqual(UILayoutConstraintInfo.sizeFrom(attr: JSON("matchParent")), UILayoutConstraintInfo.LayoutParams.matchParent.rawValue)
+        XCTAssertNil(UILayoutConstraintInfo.sizeFrom(attr: JSON("100px")))
     }
 
     func testAnArrayWithAStringItemIsReadItemByItem() {
-        XCTAssertEqual(UIViewDisposure.lengthsFrom(attr: JSON(["8", 16])), [8, 16])
-        XCTAssertNil(UIViewDisposure.lengthsFrom(attr: JSON(["8", "auto"])))
-        XCTAssertNil(UIViewDisposure.lengthsFrom(attr: JSON("8")))
-        XCTAssertEqual(UIViewDisposure.paddingsFrom(attr: JSON(["paddings": ["8", 16]])), [8, 16, 8, 16])
-        XCTAssertEqual(UIViewDisposure.marginsFrom(attr: JSON(["margins": ["1.5"]])), [1.5, 1.5, 1.5, 1.5])
-        XCTAssertEqual(UIViewDisposure.paddingsFrom(attr: JSON(["paddings": "4"])), [4, 4, 4, 4])
+        XCTAssertEqual(UILayoutConstraintInfo.lengthsFrom(attr: JSON(["8", 16])), [8, 16])
+        XCTAssertNil(UILayoutConstraintInfo.lengthsFrom(attr: JSON(["8", "auto"])))
+        XCTAssertNil(UILayoutConstraintInfo.lengthsFrom(attr: JSON("8")))
+        XCTAssertEqual(UILayoutConstraintInfo.paddingsFrom(attr: JSON(["paddings": ["8", 16]])), [8, 16, 8, 16])
+        XCTAssertEqual(UILayoutConstraintInfo.marginsFrom(attr: JSON(["margins": ["1.5"]])), [1.5, 1.5, 1.5, 1.5])
+        XCTAssertEqual(UILayoutConstraintInfo.paddingsFrom(attr: JSON(["paddings": "4"])), [4, 4, 4, 4])
     }
 }

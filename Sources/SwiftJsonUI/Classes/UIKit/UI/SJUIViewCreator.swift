@@ -592,7 +592,7 @@ open class SJUIViewCreator:NSObject {
                         edgeInsets.append(CGFloat(truncating: n))
                     }
                 }
-            } else if let padding = UIViewDisposure.lengthsFrom(attr: attr["innerPadding"]) {
+            } else if let padding = UILayoutConstraintInfo.lengthsFrom(attr: attr["innerPadding"]) {
                 edgeInsets = padding
             }
             

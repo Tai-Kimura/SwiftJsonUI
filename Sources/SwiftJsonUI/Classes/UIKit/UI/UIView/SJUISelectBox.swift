@@ -265,7 +265,7 @@ open class SJUISelectBox: SJUIView, SheetViewDelegate {
                     edgeInsets.append(CGFloat(truncating: n))
                 }
             }
-        } else if let insets = UIViewDisposure.lengthsFrom(attr: attr["edgeInset"]) {
+        } else if let insets = UILayoutConstraintInfo.lengthsFrom(attr: attr["edgeInset"]) {
             edgeInsets = insets
         }
         switch (edgeInsets.count) {
