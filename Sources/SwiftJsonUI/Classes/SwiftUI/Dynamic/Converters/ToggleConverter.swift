@@ -92,7 +92,7 @@ public struct ToggleConverter {
                 let rawFontSize = component.rawAttribute("fontSize")
                 let componentFontSize = (rawFontSize as? Double).map { CGFloat($0) }
                     ?? (rawFontSize as? Int).map { CGFloat($0) }
-                let fontSize = labelAttrs["fontSize"] as? CGFloat ?? componentFontSize
+                let fontSize = DynamicDecodingHelper.number(labelAttrs["fontSize"]) ?? componentFontSize
                 let fontName = labelAttrs["font"] as? String
                     ?? component.string(LabelAttributes.self, \.font)
                 let fontWeight = labelAttrs["fontWeight"] as? String ?? labelAttrs["fontStyle"] as? String ?? component.fontWeightSpelling()

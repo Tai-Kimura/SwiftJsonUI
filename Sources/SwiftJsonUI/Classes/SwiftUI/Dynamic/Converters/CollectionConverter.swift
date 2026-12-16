@@ -1894,7 +1894,7 @@ public struct CollectionConverter {
                         let sectionData = dataSource.sections[sectionIndex]
                         let sectionColumns = effectiveGridColumns(
                             component,
-                            declared: sectionConfig["columns"] as? Int ?? globalColumns
+                            declared: DynamicDecodingHelper.number(sectionConfig["columns"]).flatMap { Int(exactly: $0) } ?? globalColumns
                         )
 
                         // Header

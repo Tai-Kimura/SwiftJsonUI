@@ -271,8 +271,7 @@ public struct TextFieldConverter {
             ?? (attrs.hintColor?.rawRepresentation as? String)
 
         let hintFont = (nested?["font"] as? String) ?? attrs.hintFont
-        let hintFontSize = (nested?["fontSize"] as? Double)
-            ?? (nested?["fontSize"] as? Int).map(Double.init)
+        let hintFontSize = DynamicDecodingHelper.number(nested?["fontSize"]).map(Double.init)
             ?? attrs.hintFontSize
 
         return TextFieldPlaceholderStyle(

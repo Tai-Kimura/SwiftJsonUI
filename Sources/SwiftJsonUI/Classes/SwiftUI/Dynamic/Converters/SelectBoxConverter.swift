@@ -184,8 +184,7 @@ public struct SelectBoxConverter {
         let labelAttributes = attrs.labelAttributes
 
         // fontSize
-        let fontSize = (labelAttributes?["fontSize"] as? Double).map { CGFloat($0) }
-            ?? (labelAttributes?["fontSize"] as? Int).map { CGFloat($0) }
+        let fontSize = DynamicDecodingHelper.number(labelAttributes?["fontSize"])
             ?? attrs.fontSize.map { CGFloat($0) }
             ?? 16
 
@@ -461,9 +460,7 @@ public struct SelectBoxConverter {
     ) -> SelectBoxView.CaretAttributes? {
         guard let raw = attrs.caretAttributes else { return nil }
         func number(_ key: String) -> CGFloat? {
-            if let d = raw[key] as? Double { return CGFloat(d) }
-            if let i = raw[key] as? Int { return CGFloat(i) }
-            return nil
+            DynamicDecodingHelper.number(raw[key])
         }
         return SelectBoxView.CaretAttributes(
             src: raw["src"] as? String,

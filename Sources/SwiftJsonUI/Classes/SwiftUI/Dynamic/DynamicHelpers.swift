@@ -550,7 +550,8 @@ public struct DynamicHelpers {
         // ("weight": "1") is as declared as the number. codegen reads it with
         // `.to_f > 0` (label_converter.rb:329), so a numeric string weighs;
         // returning nil here made dynamic drop it (run-4 type sweep).
-        if let s = value as? String { return Double(s.trimmingCharacters(in: .whitespaces)) }
+        // A decimal string only (JsonUINumber): " 1 " and "1e3" do not weigh.
+        if let s = value as? String { return JsonUINumber.parse(s) }
         return nil
     }
 

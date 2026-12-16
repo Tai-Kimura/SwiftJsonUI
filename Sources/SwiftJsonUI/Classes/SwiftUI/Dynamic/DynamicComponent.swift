@@ -333,11 +333,14 @@ public struct DynamicComponent: Decodable {
         // RTL-aware padding/margin
         // Min/Max margin constraints
         insets = try container.decodeIfPresent(AnyCodable.self, forKey: .insets)
-        insetHorizontal = try container.decodeIfPresent(CGFloat.self, forKey: .insetHorizontal)
-        insetVertical = try container.decodeIfPresent(CGFloat.self, forKey: .insetVertical)
+        // Number-typed fields read a decimal string too ("1.5"; JsonUINumber):
+        // decodeIfPresent(CGFloat.self) threw on a string and the component
+        // failed to decode (see decodeLayoutNumber).
+        insetHorizontal = try container.decodeLayoutNumber(forKey: .insetHorizontal)
+        insetVertical = try container.decodeLayoutNumber(forKey: .insetVertical)
         horizontalScroll = try container.decodeIfPresent(Bool.self, forKey: .horizontalScroll)
-        columnSpacing = try container.decodeIfPresent(CGFloat.self, forKey: .columnSpacing)
-        itemSpacing = try container.decodeIfPresent(CGFloat.self, forKey: .itemSpacing)
+        columnSpacing = try container.decodeLayoutNumber(forKey: .columnSpacing)
+        itemSpacing = try container.decodeLayoutNumber(forKey: .itemSpacing)
         contentInsets = try container.decodeIfPresent(AnyCodable.self, forKey: .contentInsets)
         // `try?` on every bindable slot whose Swift type cannot hold a
         // String: the bound spelling IS a String, a hard decode throws, and
@@ -357,7 +360,7 @@ public struct DynamicComponent: Decodable {
         onSrc = try container.decodeIfPresent(String.self, forKey: .onSrc)
         icon = try container.decodeIfPresent(String.self, forKey: .icon)
         selectedIcon = try container.decodeIfPresent(String.self, forKey: .selectedIcon)
-        iconSize = try container.decodeIfPresent(CGFloat.self, forKey: .iconSize)
+        iconSize = try container.decodeLayoutNumber(forKey: .iconSize)
         checkedColor = try container.decodeIfPresent(String.self, forKey: .checkedColor)
         uncheckedColor = try container.decodeIfPresent(String.self, forKey: .uncheckedColor)
         group = try container.decodeIfPresent(String.self, forKey: .group)
@@ -377,7 +380,7 @@ public struct DynamicComponent: Decodable {
         canBack = try container.decodeIfPresent(Bool.self, forKey: .canBack)
         prompt = try container.decodeIfPresent(String.self, forKey: .prompt)
         includePromptWhenDataBinding = try container.decodeIfPresent(Bool.self, forKey: .includePromptWhenDataBinding)
-        minuteInterval = try container.decodeIfPresent(Int.self, forKey: .minuteInterval)
+        minuteInterval = try container.decodeLayoutInt(forKey: .minuteInterval)
         // Web attributes
         html = try container.decodeIfPresent(String.self, forKey: .html)
         allowsBackForwardNavigationGestures = try container.decodeIfPresent(Bool.self, forKey: .allowsBackForwardNavigationGestures)
@@ -386,11 +389,11 @@ public struct DynamicComponent: Decodable {
         touchEnabledViewIds = try container.decodeIfPresent([String].self, forKey: .touchEnabledViewIds)
         // IconLabel attributes
         selectedFontColor = try container.decodeIfPresent(String.self, forKey: .selectedFontColor)
-        iconMargin = try container.decodeIfPresent(CGFloat.self, forKey: .iconMargin)
+        iconMargin = try container.decodeLayoutNumber(forKey: .iconMargin)
         // GradientView attributes
-        locations = try container.decodeIfPresent([CGFloat].self, forKey: .locations)
+        locations = try container.decodeLayoutNumbers(forKey: .locations)
         // Collection attributes
-        itemWeight = try container.decodeIfPresent(CGFloat.self, forKey: .itemWeight)
+        itemWeight = try container.decodeLayoutNumber(forKey: .itemWeight)
         layout = try container.decodeIfPresent(String.self, forKey: .layout)
         cellClasses = try container.decodeIfPresent(AnyCodable.self, forKey: .cellClasses)
         headerClasses = try container.decodeIfPresent(AnyCodable.self, forKey: .headerClasses)
@@ -405,13 +408,13 @@ public struct DynamicComponent: Decodable {
         // CommonAttributes. `alpha` still decodes here.
         // Use try? because these can be binding strings like "@{sendButtonOpacity}"
         // decodeIfPresent throws (not returns nil) when the key exists but has wrong type
-        alpha = try? container.decodeIfPresent(CGFloat.self, forKey: .alpha)
+        alpha = (try? container.decodeLayoutNumber(forKey: .alpha)) ?? nil
         shadow = try container.decodeIfPresent(AnyCodable.self, forKey: .shadow)
         
         // Size constraints
         // idealWidth/idealHeight are plain `number` (no binding) — leave typed.
-        idealWidth = try container.decodeIfPresent(CGFloat.self, forKey: .idealWidth)
-        idealHeight = try container.decodeIfPresent(CGFloat.self, forKey: .idealHeight)
+        idealWidth = try container.decodeLayoutNumber(forKey: .idealWidth)
+        idealHeight = try container.decodeLayoutNumber(forKey: .idealHeight)
         
         // Interaction (weight is number|binding — tolerate `@{binding}`).
         // Z-order
@@ -433,9 +436,9 @@ public struct DynamicComponent: Decodable {
         hint = try container.decodeIfPresent(String.self, forKey: .hint)
         // hintColor is already decoded above with hintAttributes
         hintFont = try container.decodeIfPresent(String.self, forKey: .hintFont)
-        hintFontSize = try container.decodeIfPresent(CGFloat.self, forKey: .hintFontSize)
-        hintLineHeightMultiple = try container.decodeIfPresent(CGFloat.self, forKey: .hintLineHeightMultiple)
-        fieldPadding = try container.decodeIfPresent(CGFloat.self, forKey: .fieldPadding)
+        hintFontSize = try container.decodeLayoutNumber(forKey: .hintFontSize)
+        hintLineHeightMultiple = try container.decodeLayoutNumber(forKey: .hintLineHeightMultiple)
+        fieldPadding = try container.decodeLayoutNumber(forKey: .fieldPadding)
         flexible = try container.decodeIfPresent(Bool.self, forKey: .flexible)
         // Handle containerInset as either single value or array
         if let singleValue = try? container.decode(CGFloat.self, forKey: .containerInset) {
@@ -452,8 +455,8 @@ public struct DynamicComponent: Decodable {
         iconOff = try container.decodeIfPresent(String.self, forKey: .iconOff)
         iconColor = try container.decodeIfPresent(String.self, forKey: .iconColor)
         iconPosition = try container.decodeIfPresent(String.self, forKey: .iconPosition)
-        minValue = try? container.decodeIfPresent(Double.self, forKey: .minValue)
-        maxValue = try? container.decodeIfPresent(Double.self, forKey: .maxValue)
+        minValue = (try? container.decodeLayoutDouble(forKey: .minValue)) ?? nil
+        maxValue = (try? container.decodeLayoutDouble(forKey: .maxValue)) ?? nil
         indicatorStyle = try container.decodeIfPresent(String.self, forKey: .indicatorStyle)
         // TabView properties
         tabs = try container.decodeIfPresent(AnyCodable.self, forKey: .tabs)?.value as? [[String: Any]]
@@ -943,9 +946,7 @@ extension DynamicComponent {
         let color = (dict["color"] as? String)
             .flatMap { DynamicHelpers.getColor($0, data: data) }
         let offset: CGFloat? = {
-            if let n = dict["lineOffset"] as? NSNumber { return CGFloat(truncating: n) }
-            if let s = dict["lineOffset"] as? String { return Double(s).map { CGFloat($0) } }
-            return nil
+            DynamicDecodingHelper.number(dict["lineOffset"])
         }()
         return TextDecoration(lineStyle: lineStyle, color: color, lineOffset: offset)
     }

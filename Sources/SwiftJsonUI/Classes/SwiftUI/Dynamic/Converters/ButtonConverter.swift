@@ -305,10 +305,8 @@ public struct ButtonConverter {
 
             // Parse fontSize from CGFloat or Int
             var fontSize: CGFloat? = nil
-            if let fs = dict["fontSize"] as? CGFloat {
+            if let fs = DynamicDecodingHelper.number(dict["fontSize"]) {
                 fontSize = fs
-            } else if let fs = dict["fontSize"] as? Int {
-                fontSize = CGFloat(fs)
             }
 
             // Parse fontWeight

@@ -341,8 +341,8 @@ public struct LabelConverter {
                 }
                 recognised = true
             }
-            if let size = dict["fontSize"] as? NSNumber {
-                highlight.fontSize = CGFloat(size.doubleValue)
+            if let size = DynamicDecodingHelper.number(dict["fontSize"]) {
+                highlight.fontSize = size
                 recognised = true
             }
             if let color = dict["fontColor"] as? String,
@@ -350,8 +350,8 @@ public struct LabelConverter {
                 highlight.fontColor = resolved
                 recognised = true
             }
-            if let multiple = dict["lineHeightMultiple"] as? NSNumber {
-                highlight.lineHeightMultiple = CGFloat(multiple.doubleValue)
+            if let multiple = DynamicDecodingHelper.number(dict["lineHeightMultiple"]) {
+                highlight.lineHeightMultiple = multiple
                 recognised = true
             }
             if let align = dict["textAlign"] as? String {
@@ -425,10 +425,8 @@ public struct LabelConverter {
 
             // Parse fontSize from CGFloat, Int, or a bound number
             var fontSize: CGFloat? = nil
-            if let fs = dict["fontSize"] as? CGFloat {
+            if let fs = DynamicDecodingHelper.number(dict["fontSize"]) {
                 fontSize = fs
-            } else if let fs = dict["fontSize"] as? Int {
-                fontSize = CGFloat(fs)
             } else if let bound = resolvePartialString(dict["fontSize"], data: data),
                       let n = Double(bound) {
                 fontSize = CGFloat(n)
@@ -532,8 +530,7 @@ public struct LabelConverter {
 
         let colorSpelling = (nested["fontColor"] as? String)
             ?? (attrs.hintColor?.rawRepresentation as? String)
-        let size = (nested["fontSize"] as? Double).map { CGFloat($0) }
-            ?? (nested["fontSize"] as? Int).map { CGFloat($0) }
+        let size = DynamicDecodingHelper.number(nested["fontSize"])
 
         return (
             text: DynamicHelpers.processText(raw, data: data),
@@ -560,36 +557,20 @@ public struct LabelConverter {
     /// so a hint at fontSize 24 with 1.5 kept its plain line.
     /// label_converter.rb#label_hint_config reads it the same way.
     static func labelHintLineHeightMultiple(_ attrs: LabelAttributes) -> CGFloat? {
-        let value = attrs.hintAttributes?["lineHeightMultiple"]
-        if let d = value as? Double { return CGFloat(d) }
-        if let i = value as? Int { return CGFloat(i) }
-        return nil
+        DynamicDecodingHelper.number(attrs.hintAttributes?["lineHeightMultiple"])
     }
 
     private static func parseEdgeInset(_ edgeInset: AnyCodable) -> EdgeInsets {
         let value = edgeInset.value
 
-        // Single numeric value
-        if let single = value as? CGFloat {
+        // Single number, or a decimal string ("1.5"; JsonUINumber)
+        if let single = DynamicDecodingHelper.number(value) {
             return EdgeInsets(top: single, leading: single, bottom: single, trailing: single)
-        }
-        if let single = value as? Double {
-            let v = CGFloat(single)
-            return EdgeInsets(top: v, leading: v, bottom: v, trailing: v)
-        }
-        if let single = value as? Int {
-            let v = CGFloat(single)
-            return EdgeInsets(top: v, leading: v, bottom: v, trailing: v)
         }
 
         // Array format [top, right, bottom, left] (UIKit order)
         if let array = value as? [Any] {
-            let values = array.compactMap { item -> CGFloat? in
-                if let d = item as? Double { return CGFloat(d) }
-                if let i = item as? Int { return CGFloat(i) }
-                if let f = item as? CGFloat { return f }
-                return nil
-            }
+            let values = array.compactMap { DynamicDecodingHelper.number($0) }
             switch values.count {
             case 1:
                 return EdgeInsets(top: values[0], leading: values[0], bottom: values[0], trailing: values[0])
@@ -607,7 +588,7 @@ public struct LabelConverter {
 
         // Pipe-separated string "top|right|bottom|left"
         if let str = value as? String, str.contains("|") {
-            let parts = str.split(separator: "|").compactMap { CGFloat(Double($0) ?? 0) }
+            let parts = str.split(separator: "|").map { DynamicDecodingHelper.number(String($0)) ?? 0 }
             switch parts.count {
             case 1:
                 return EdgeInsets(top: parts[0], leading: parts[0], bottom: parts[0], trailing: parts[0])

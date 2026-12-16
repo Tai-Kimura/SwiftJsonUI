@@ -85,8 +85,9 @@ public struct DynamicDecodingHelper {
             case "wrapcontent", "wrap_content":
                 return (nil, stringValue)
             default:
-                // Try to parse as number (including "0" or "0.0")
-                let numericValue = Double(stringValue).map { CGFloat($0) }
+                // A decimal string is its number ("0", "1.5"); nothing looser
+                // ("1e3", " 2 ", "NaN") — JsonUINumber.
+                let numericValue = JsonUINumber.parse(stringValue).map { CGFloat($0) }
                 return (numericValue, stringValue)
             }
         }
@@ -109,37 +110,23 @@ public struct DynamicDecodingHelper {
     public static func anyCodableToFloatArray(_ value: AnyCodable?) -> [CGFloat]? {
         guard let value = value else { return nil }
 
+        // Each value a number or a decimal string ("1.5"; JsonUINumber). A
+        // string element used to be dropped, which shifted the array's count
+        // and so which edge each value meant.
         if let array = value.value as? [Any] {
-            return array.compactMap { item in
-                // Handle nested AnyCodable
-                if let anyCodable = item as? AnyCodable {
-                    if let value = anyCodable.value as? CGFloat {
-                        return value
-                    } else if let value = anyCodable.value as? Double {
-                        return CGFloat(value)
-                    } else if let value = anyCodable.value as? Int {
-                        return CGFloat(value)
-                    }
-                }
-                // Handle direct values
-                else if let value = item as? CGFloat {
-                    return value
-                } else if let value = item as? Double {
-                    return CGFloat(value)
-                } else if let value = item as? Int {
-                    return CGFloat(value)
-                }
-                return nil
-            }
-        } else if let value = value.value as? CGFloat {
-            return [value]
-        } else if let value = value.value as? Double {
-            return [CGFloat(value)]
-        } else if let value = value.value as? Int {
-            return [CGFloat(value)]
+            return array.compactMap { number($0) }
+        } else if let single = number(value.value) {
+            return [single]
         }
 
         return nil
+    }
+
+    /// A number written in a layout: a number (not a Bool) or a decimal string
+    /// ("1.5"), through `AnyCodable`; nil for anything else (JsonUINumber).
+    public static func number(_ raw: Any?) -> CGFloat? {
+        let value = (raw as? AnyCodable)?.value ?? raw
+        return JsonUINumber.of(value).map { CGFloat($0) }
     }
 
     /// Convert array of padding/margin values to EdgeInsets
@@ -183,7 +170,7 @@ public struct DynamicDecodingHelper {
     public static func insetsFromAnyCodable(_ value: AnyCodable?) -> EdgeInsets? {
         if let string = value?.value as? String {
             let parts = string.split(separator: "|", omittingEmptySubsequences: false)
-                .map { Double($0.trimmingCharacters(in: .whitespaces)) }
+                .map { JsonUINumber.parse($0.trimmingCharacters(in: .whitespaces)) }
             guard !parts.isEmpty, parts.allSatisfy({ $0 != nil }) else { return nil }
             return edgeInsetsFromArray(parts.map { CGFloat($0!) })
         }
@@ -575,6 +562,49 @@ public struct DynamicDecodingHelper {
         default:
             return .leading
         }
+    }
+}
+
+// MARK: - Number-typed attributes
+
+extension KeyedDecodingContainer {
+    /// A number-typed attribute, as JsonUINumber reads it: a number, or a
+    /// decimal string ("1.5"). Another string is the attribute being absent.
+    /// `decodeIfPresent(CGFloat.self)` threw on any string, so the whole
+    /// component failed to decode — a child became the decode-error
+    /// placeholder and, at the root, the layout did not load.
+    func decodeLayoutNumber(forKey key: Key) throws -> CGFloat? {
+        if let string = try? decodeIfPresent(String.self, forKey: key) {
+            return JsonUINumber.parse(string).map { CGFloat($0) }
+        }
+        return try decodeIfPresent(CGFloat.self, forKey: key)
+    }
+
+    /// As `decodeLayoutNumber`, for a Double field.
+    func decodeLayoutDouble(forKey key: Key) throws -> Double? {
+        if let string = try? decodeIfPresent(String.self, forKey: key) {
+            return JsonUINumber.parse(string)
+        }
+        return try decodeIfPresent(Double.self, forKey: key)
+    }
+
+    /// As `decodeLayoutNumber`, for a whole-number field: "15" and "15.0" are
+    /// 15; "15.5" is not a whole number and is absent.
+    func decodeLayoutInt(forKey key: Key) throws -> Int? {
+        if let string = try? decodeIfPresent(String.self, forKey: key) {
+            return JsonUINumber.parse(string).flatMap { Int(exactly: $0) }
+        }
+        return try decodeIfPresent(Int.self, forKey: key)
+    }
+
+    /// An array of numbers, each a number or a decimal string; an element
+    /// that is neither is left out (as a number array read before).
+    func decodeLayoutNumbers(forKey key: Key) throws -> [CGFloat]? {
+        if let numbers = try? decodeIfPresent([CGFloat].self, forKey: key) {
+            return numbers
+        }
+        guard let mixed = try decodeIfPresent([AnyCodable].self, forKey: key) else { return nil }
+        return mixed.compactMap { DynamicDecodingHelper.number($0) }
     }
 }
 #endif // DEBUG

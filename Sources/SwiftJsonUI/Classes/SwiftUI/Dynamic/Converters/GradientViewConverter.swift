@@ -174,8 +174,8 @@ public struct GradientViewConverter {
     /// Convert a {x, y} dictionary to a SwiftUI UnitPoint, mapping common values
     /// to named constants (matches gradient_view_converter.rb gradient_point method)
     private static func gradientUnitPoint(from dict: [String: Any]) -> UnitPoint {
-        let x = (dict["x"] as? Double) ?? (dict["x"] as? CGFloat).map(Double.init) ?? 0
-        let y = (dict["y"] as? Double) ?? (dict["y"] as? CGFloat).map(Double.init) ?? 0
+        let x = DynamicDecodingHelper.number(dict["x"]).map(Double.init) ?? 0
+        let y = DynamicDecodingHelper.number(dict["y"]).map(Double.init) ?? 0
 
         // Map common gradient points to named constants
         switch (x, y) {

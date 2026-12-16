@@ -198,27 +198,14 @@ public struct TextConverter {
     private static func parseEdgeInset(_ edgeInset: AnyCodable) -> EdgeInsets {
         let value = edgeInset.value
 
-        // Single numeric value
-        if let single = value as? CGFloat {
+        // Single number, or a decimal string ("1.5"; JsonUINumber)
+        if let single = DynamicDecodingHelper.number(value) {
             return EdgeInsets(top: single, leading: single, bottom: single, trailing: single)
-        }
-        if let single = value as? Double {
-            let v = CGFloat(single)
-            return EdgeInsets(top: v, leading: v, bottom: v, trailing: v)
-        }
-        if let single = value as? Int {
-            let v = CGFloat(single)
-            return EdgeInsets(top: v, leading: v, bottom: v, trailing: v)
         }
 
         // Array format [top, right, bottom, left] (UIKit order)
         if let array = value as? [Any] {
-            let values = array.compactMap { item -> CGFloat? in
-                if let d = item as? Double { return CGFloat(d) }
-                if let i = item as? Int { return CGFloat(i) }
-                if let f = item as? CGFloat { return f }
-                return nil
-            }
+            let values = array.compactMap { DynamicDecodingHelper.number($0) }
             switch values.count {
             case 1:
                 return EdgeInsets(top: values[0], leading: values[0], bottom: values[0], trailing: values[0])
@@ -236,7 +223,7 @@ public struct TextConverter {
 
         // Pipe-separated string "top|right|bottom|left"
         if let str = value as? String, str.contains("|") {
-            let parts = str.split(separator: "|").compactMap { CGFloat(Double($0) ?? 0) }
+            let parts = str.split(separator: "|").map { DynamicDecodingHelper.number(String($0)) ?? 0 }
             switch parts.count {
             case 1:
                 return EdgeInsets(top: parts[0], leading: parts[0], bottom: parts[0], trailing: parts[0])

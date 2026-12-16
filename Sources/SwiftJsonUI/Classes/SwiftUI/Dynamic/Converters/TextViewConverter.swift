@@ -121,9 +121,7 @@ public struct TextViewConverter {
         // hintFontSize - from hintAttributes or individual property
         let hintFontSize: CGFloat? = {
             if let hintAttrs = component.hintAttributes?.value as? [String: Any] {
-                if let fs = hintAttrs["fontSize"] as? CGFloat { return fs }
-                if let fs = hintAttrs["fontSize"] as? Double { return CGFloat(fs) }
-                if let fs = hintAttrs["fontSize"] as? Int { return CGFloat(fs) }
+                if let fs = DynamicDecodingHelper.number(hintAttrs["fontSize"]) { return fs }
             }
             return component.hintFontSize
         }()
@@ -131,8 +129,7 @@ public struct TextViewConverter {
         // hintLineHeightMultiple - from hintAttributes or individual property
         let hintLineHeightMultiple: CGFloat? = {
             if let hintAttrs = component.hintAttributes?.value as? [String: Any] {
-                if let lhm = hintAttrs["lineHeightMultiple"] as? CGFloat { return lhm }
-                if let lhm = hintAttrs["lineHeightMultiple"] as? Double { return CGFloat(lhm) }
+                if let lhm = DynamicDecodingHelper.number(hintAttrs["lineHeightMultiple"]) { return lhm }
             }
             return component.hintLineHeightMultiple
         }()
