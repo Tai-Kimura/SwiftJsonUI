@@ -179,6 +179,9 @@ jobs:
                "shared/core/reorder_vectors.json"),
               ("Tests/SwiftJsonUITests/Fixtures/font_scale_vectors.json",
                "shared/core/font_scale_vectors.json"),
+              # A number written as a string (JsonUINumberVectorsTests).
+              ("Tests/SwiftJsonUITests/Fixtures/numeric_string_vectors.json",
+               "shared/core/numeric_string_vectors.json"),
               # Not a fixture: the table Dynamic draws type synonyms with
               # (TypeSynonyms), shipped in the package's resource bundle.
               ("Sources/SwiftJsonUI/Resources/type_synonyms.json",

@@ -108,10 +108,11 @@ public enum AttrCoerce {
         if let d = raw as? Double { return d }
         if let i = raw as? Int { return Double(i) }
         if let n = raw as? NSNumber { return n.doubleValue }
-        // A NUMERIC STRING is a number. Authors write `width: "40"`, and every
-        // runtime binding path already accepts it; returning nil here made the
-        // attribute read as UNDECLARED — silently, with no warning.
-        if let s = raw as? String { return Double(s.trimmingCharacters(in: .whitespaces)) }
+        // A DECIMAL STRING is the number it spells, and nothing else is: the
+        // one pattern ^-?[0-9]+(\.[0-9]+)?$ (JsonUINumber, the cases in
+        // jsonui-cli's shared/core/numeric_string_vectors.json) — no trimming,
+        // exponent, NaN, leading dot or suffix.
+        if let s = raw as? String { return JsonUINumber.parse(s) }
         return nil
     }
 

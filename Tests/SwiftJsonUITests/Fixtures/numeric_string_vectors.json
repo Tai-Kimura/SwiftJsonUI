@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "title": "JsonUI decimal strings on number-typed attributes — shared test vectors",
+  "notes": "Ticket jui-string-number-attributes-read-as-numbers (2.6.18). On an attribute whose declaration (the component's own, else common) has `number` in its type and does not say `stringIsLiteral: true`, a string matching `pattern` is the number it spells — the same as writing the number — and jui build / validate warn to write it as a number. Any other string there is not a number (no trimming, no exponent, no NaN / Infinity, no leading `.` or `+`, no trailing `.` or suffix); validate names it. A binding \"@{...}\" is a binding, never a number. After reading, the number follows the 2.6.18 fraction rule (1 and 1.0 are drawn as 1, 1.5 as 1.5). Readers: shared/core/numeric_string.rb (copied into sjui_tools / kjui_tools / rjui_tools lib/core), the attr-bindings generators' AttrCoerce.number (jui_tools/jui_cli/generators/attr_codegen), SwiftJsonUI and KotlinJsonUI's JsonUINumber.parse. `accept`: the string and the number it reads as (`integral`: written without a fraction part). `reject`: strings that read as no number.",
+  "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+  "accept": [
+    {"string": "2", "number": 2, "integral": true},
+    {"string": "0", "number": 0, "integral": true},
+    {"string": "-3", "number": -3, "integral": true},
+    {"string": "007", "number": 7, "integral": true},
+    {"string": "1.5", "number": 1.5, "integral": false},
+    {"string": "1.0", "number": 1.0, "integral": false},
+    {"string": "-0.25", "number": -0.25, "integral": false},
+    {"string": "16.125", "number": 16.125, "integral": false}
+  ],
+  "reject": [
+    " 2", "2 ", " 2 ", "1e3", "1E3", "NaN", "Infinity", "-Infinity", "inf", ".5", "1.", "+1", "1.5f", "2d", "0x10",
+    "1,5", "1_000", "", "-", "1.5px", "auto", "@{x}", "１.５"
+  ]
+}
