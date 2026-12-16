@@ -38,7 +38,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
-      JSONUI_CLI_MANIFEST_REF: 940d0d805f3cea8880ad0f6808048ac6577dcf9f # jsonui-cli v2.6.8 (= 940d0d805): a date SelectBox reports its mode's fixed value; dateStringFormat shapes the label only; a time field's bounds apply on the day picked
+      JSONUI_CLI_MANIFEST_REF: 5eb98e46ad9e452150cf4c2b10599a969bed133f # jsonui-cli v2.6.18 (= 5eb98e46a): AttrCoerce.number reads a string by the one decimal pattern (JsonUINumber); shared/core/numeric_string_vectors.json
     steps:
       - uses: actions/checkout@v4
       - name: Verify sha256 against pinned manifest
