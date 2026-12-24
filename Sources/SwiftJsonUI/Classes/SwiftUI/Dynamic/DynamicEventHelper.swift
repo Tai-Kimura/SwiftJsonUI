@@ -243,6 +243,8 @@ public struct DynamicEventHelper {
               attachesTap(component, data: data) else { return false }
         let attrs = component.typedAttributes(ViewAttributes.self)
         if attrs.animate == false { return false }
+        // animation none (the name, or {type: none}) is today's View, as KotlinJsonUI and kjui draw it
+        if ButtonPressAnimation.from(json: attrs.animation) == ButtonPressAnimation.none { return false }
         if attrs.animate != nil || attrs.animation != nil { return true }
         return SwiftJsonUIConfiguration.shared.view.pressAnimate
     }

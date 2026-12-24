@@ -36,13 +36,15 @@ final class ViewPressTests: XCTestCase {
         XCTAssertTrue(try moves(#"{"type":"View","onClick":"@{go}","animate":true}"#))
         XCTAssertTrue(try moves(#"{"type":"View","onClick":"@{go}","animation":"scale"}"#))
         XCTAssertTrue(try moves(#"{"type":"View","onClick":"@{go}","animation":{"type":"scale","scale":0.9}}"#))
-        // `none` is drawn still by the style, but the node is the same Button
-        XCTAssertTrue(try moves(#"{"type":"View","onClick":"@{go}","animation":"none"}"#))
     }
 
     func testEverythingElseKeepsTodaysTap() throws {
         XCTAssertFalse(try moves(#"{"type":"View","onClick":"@{go}"}"#))
         XCTAssertFalse(try moves(#"{"type":"View","onClick":"@{go}","animate":false,"animation":"scale"}"#))
+        // animation none is today's View (KotlinJsonUI and kjui alike)
+        XCTAssertFalse(try moves(#"{"type":"View","onClick":"@{go}","animation":"none"}"#))
+        XCTAssertFalse(try moves(#"{"type":"View","onClick":"@{go}","animation":{"type":"none"}}"#))
+        XCTAssertFalse(try moves(#"{"type":"View","onClick":"@{go}","animate":true,"animation":"none"}"#))
         XCTAssertFalse(try moves(#"{"type":"View","animate":true}"#), "no onClick: no tap to move")
         XCTAssertFalse(try moves(#"{"type":"View","onClick":"","animate":true}"#), "a blank handler is no tap")
         XCTAssertFalse(try moves(#"{"type":"View","onClick":"@{go}","animate":true,"enabled":false}"#))
