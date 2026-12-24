@@ -32,6 +32,22 @@ public class SwiftJsonUIConfiguration: ObservableObject {
     /// Animation configuration
     public let animation = AnimationConfig()
 
+    /// The press animation of a Button that writes neither `animate` nor
+    /// `animation`, and the animation an `animate: true` Button draws. Moves,
+    /// with the look it always had (`.legacy`), unless the app changes it.
+    public var button = PressAnimationDefaults(pressAnimate: true, pressAnimation: .legacy)
+
+    /// The same for an onClick View: still unless the app turns it on.
+    public var view = PressAnimationDefaults(pressAnimate: false, pressAnimation: .defaultScale)
+
+    /// Registers a press animation a layout names (`"animation": "<name>"`),
+    /// for Buttons and Views alike: the frame it draws pressed and released.
+    /// Reduce motion still stops its shrink. A name nothing registered is
+    /// logged once and draws the kind's default.
+    public func registerPressAnimation(_ name: String, _ frame: @escaping (ButtonPressPhase) -> ButtonPressFrame) {
+        ButtonPress.register(name, frame)
+    }
+
     // MARK: - Colors Configuration
 
     public class Colors {

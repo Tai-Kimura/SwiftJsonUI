@@ -73,11 +73,20 @@ public struct ViewAttributes {
         public static let declaredSpellings: [String] = ["top", "bottom", "leading", "trailing", "vertical", "all"]
     }
 
+    public enum Animation {
+        public enum TypeValue {
+            /// The spellings `animation.type` is declared as — case-sensitive.
+            public static let declaredSpellings: [String] = ["scale", "none"]
+        }
+    }
+
     /// Canonical attribute names declared for this component, including the shared `common` set (public metadata contract).
     public static let declaredAttributes: Set<String> = CommonAttributes.declaredAttributes.union([
         "accessibilityLabel",
         "accessibilityLiveRegion",
         "accessibilitySelected",
+        "animate",
+        "animation",
         "child",
         "children",
         "direction",
@@ -122,6 +131,12 @@ public struct ViewAttributes {
 
     /// Whether screen readers are told this control is the selected one (iOS the .isSelected trait, Android semantics selected, web aria-pressed): a boolean or a binding, as with two buttons of which one is chosen. `false` tells nothing, on all three platforms (VoiceOver says nothing of a control that is not selected; the other two follow it). It takes effect where the control is one button to a screen reader: a Button, and a View or IconLabel whose onClick makes it one button (it holds no control of its own: the tap rule's button / combine shape, as accessibilityLabel's View). Elsewhere the build warns and nothing is told. Radio, CheckBox, Switch, Segment, TabView and SelectBox say their own state.
     public let accessibilitySelected: AttrValue<Bool>?
+
+    /// Whether the node shrinks while pressed (the press animation). Read only on a View with onClick. Absent: the app's view default (iOS SwiftJsonUIConfiguration.shared.view.pressAnimate, Android Configuration.View.pressAnimate, web rjui.config.json view.pressAnimate; false on all three). A build whose tools config sets view.pressAnimate true writes animate: true on every View with onClick that does not write it. false: neither the shrink nor the pressed opacity; the colour feedback (tapBackground) stays. Writing `animation` without `animate` means true. The touch area does not shrink with the node. With reduce motion on (iOS Reduce Motion, Android remove animations / animator duration scale 0, web prefers-reduced-motion) the node does not shrink; the pressed opacity and the colours stay. Where animate or animation is written, a node that cannot be tapped (enabled: false, a canTap gate that is false, or userInteractionEnabled: false) does not move; a node that writes neither is drawn as it always was (an iOS Button keeps its press look).
+    public let animate: Bool?
+
+    /// How the node changes while pressed. A string: "scale", "none", or a name the app registered (one registry for Button and View: iOS SwiftJsonUIConfiguration.shared.registerPressAnimation, Android Configuration.registerPressAnimation, web rjui.config.json pressAnimations). An object: {type: "scale"} (type is required in the object) with its numbers. Absent: the app's default animation for the node's kind. An unregistered name falls back to that default (logged once; one build warning on the web). "none" does not move or fade the node, even with animate: true. Bindings are not read. [accepts: string | object]
+    public let animation: Any?
 
     /// Child component(s). A single component node (object) is accepted as a one-element array.
     public let child: [Any]?
@@ -184,6 +199,8 @@ public struct ViewAttributes {
         self.accessibilityLabel = AttrCoerce.attrValue(AttrCoerce.lookup(json, "accessibilityLabel", ["contentDescription"], canonicalOnly: canonicalOnly), AttrCoerce.string)
         self.accessibilityLiveRegion = Self.parseAccessibilityLiveRegion(AttrCoerce.lookup(json, "accessibilityLiveRegion"))
         self.accessibilitySelected = AttrCoerce.attrValue(AttrCoerce.lookup(json, "accessibilitySelected"), AttrCoerce.boolean)
+        self.animate = AttrCoerce.boolean(AttrCoerce.lookup(json, "animate"))
+        self.animation = AttrCoerce.any(AttrCoerce.lookup(json, "animation"))
         self.child = AttrCoerce.array(AttrCoerce.lookup(json, "child"))
         self.children = AttrCoerce.array(AttrCoerce.lookup(json, "children"))
         self.direction = Self.parseDirection(AttrCoerce.lookup(json, "direction"))

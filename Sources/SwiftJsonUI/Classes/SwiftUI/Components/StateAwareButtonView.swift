@@ -7,10 +7,38 @@ struct StateAwareButtonStyle: ButtonStyle {
     let cornerRadius: CGFloat
     let borderWidth: CGFloat?
     let borderColor: Color?
+    /// The resolved press animation (ButtonPress.resolve); nil does not move.
+    /// `.legacy` draws exactly what this style drew before animate existed.
+    var press: ResolvedPressAnimation? = .legacy
 
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .background(backgroundColor.opacity(configuration.isPressed ? 0.8 : 1.0))
+        StateAwareButtonStyleBody(
+            label: configuration.label,
+            pressed: configuration.isPressed,
+            backgroundColor: backgroundColor,
+            cornerRadius: cornerRadius,
+            borderWidth: borderWidth,
+            borderColor: borderColor,
+            press: press
+        )
+    }
+}
+
+/// The style's drawing, a view of its own so it reads reduce motion.
+private struct StateAwareButtonStyleBody<Label: View>: View {
+    let label: Label
+    let pressed: Bool
+    let backgroundColor: Color
+    let cornerRadius: CGFloat
+    let borderWidth: CGFloat?
+    let borderColor: Color?
+    let press: ResolvedPressAnimation?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        let frame = press?.frame(pressed: pressed, reduceMotion: reduceMotion) ?? .rest
+        let drawn = label
+            .background(backgroundColor.opacity(frame.backgroundOpacity))
             .cornerRadius(cornerRadius)
             .overlay(
                 Group {
@@ -20,7 +48,12 @@ struct StateAwareButtonStyle: ButtonStyle {
                     }
                 }
             )
-            .scaleEffect(configuration.isPressed ? 0.95 : 1.0)
+            .scaleEffect(frame.scale)
+        if case .legacy = press {
+            drawn // the look before animate: no animation of its own
+        } else {
+            drawn.animation(frame.animation, value: pressed)
+        }
     }
 }
 
@@ -63,6 +96,14 @@ public struct StateAwareButtonView: View {
     /// SwiftJsonUI 10.29.0 the label stood in the middle whatever textAlign
     /// said.
     let textAlignment: HorizontalAlignment
+    /// `animate` as written, nil when not written.
+    let pressAnimate: Bool?
+    /// `animation` as written, nil when not written.
+    let pressAnimation: ButtonPressAnimation?
+    /// False when canTap or userInteractionEnabled is false: a Button that
+    /// writes animate or animation does not move then; one that writes
+    /// neither is drawn as it always was.
+    let pressEnabled: Bool
 
     /// Gap between the icon and the label, matching the other platforms'
     /// button converters.
@@ -94,7 +135,10 @@ public struct StateAwareButtonView: View {
         height: CGFloat? = nil,
         image: String? = nil,
         imageTint: Color? = nil,
-        textAlignment: HorizontalAlignment = .center
+        textAlignment: HorizontalAlignment = .center,
+        pressAnimate: Bool? = nil,
+        pressAnimation: ButtonPressAnimation? = nil,
+        pressEnabled: Bool = true
     ) {
         self.text = text
         self.partialAttributes = partialAttributes
@@ -118,6 +162,9 @@ public struct StateAwareButtonView: View {
         self.image = image
         self.imageTint = imageTint
         self.textAlignment = textAlignment
+        self.pressAnimate = pressAnimate
+        self.pressAnimation = pressAnimation
+        self.pressEnabled = pressEnabled
     }
 
     /// Convenience initializer for backward compatibility with string fontWeight
@@ -143,7 +190,10 @@ public struct StateAwareButtonView: View {
         height: CGFloat? = nil,
         image: String? = nil,
         imageTint: Color? = nil,
-        textAlignment: HorizontalAlignment = .center
+        textAlignment: HorizontalAlignment = .center,
+        pressAnimate: Bool? = nil,
+        pressAnimation: ButtonPressAnimation? = nil,
+        pressEnabled: Bool = true
     ) {
         self.init(
             text: text,
@@ -167,10 +217,20 @@ public struct StateAwareButtonView: View {
             height: height,
             image: image,
             imageTint: imageTint,
-            textAlignment: textAlignment
+            textAlignment: textAlignment,
+            pressAnimate: pressAnimate,
+            pressAnimation: pressAnimation,
+            pressEnabled: pressEnabled
         )
     }
     
+    /// The press animation this Button draws (ButtonPress.resolve).
+    private var resolvedPress: ResolvedPressAnimation? {
+        ButtonPress.resolve(animate: pressAnimate, animation: pressAnimation,
+                            canBeTapped: pressEnabled,
+                            defaults: SwiftJsonUIConfiguration.shared.button)
+    }
+
     // Get text color based on state
     private var textColor: Color {
         if !isEnabled {
@@ -195,7 +255,10 @@ public struct StateAwareButtonView: View {
             if let tapBg = tapBackground {
                 return tapBg
             }
-            // Darken the normal background when pressed
+            // The look before animate darkens the background here too (and the
+            // style again: x0.64). Any other animation fades it in the style
+            // alone, by its own opacity.
+            guard case .legacy = resolvedPress else { return backgroundColor ?? .blue }
             return (backgroundColor ?? .blue).opacity(0.8)
         } else {
             // Normal state
@@ -262,7 +325,8 @@ public struct StateAwareButtonView: View {
             backgroundColor: backgroundColorComputed,
             cornerRadius: cornerRadius ?? 0,
             borderWidth: borderWidth,
-            borderColor: borderColor
+            borderColor: borderColor,
+            press: resolvedPress
         ))
         .onLongPressGesture(minimumDuration: .infinity, maximumDistance: .infinity,
             pressing: { pressing in
