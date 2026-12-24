@@ -37,7 +37,32 @@ private struct StateAwareButtonStyleBody<Label: View>: View {
 
     var body: some View {
         let frame = press?.frame(pressed: pressed, reduceMotion: reduceMotion) ?? .rest
-        let drawn = label
+        if case .legacy = press {
+            legacy(frame) // the look before animate: no animation of its own
+        } else {
+            // The animation covers the shrink and the background's fade only: a
+            // change the tap makes to the label (its text) is drawn at once, as
+            // on a Button that does not move (ViewPressStyle, the 2026-12-24
+            // measurement).
+            label
+                .background { backgroundColor.opacity(frame.backgroundOpacity).animation(frame.animation, value: pressed) }
+                .cornerRadius(cornerRadius)
+                .overlay(border)
+                .animation(frame.animation) { $0.scaleEffect(frame.scale) }
+        }
+    }
+
+    private var border: some View {
+        Group {
+            if let borderWidth = borderWidth, borderWidth > 0, let borderColor = borderColor {
+                RoundedRectangle(cornerRadius: cornerRadius)
+                    .stroke(borderColor, lineWidth: borderWidth)
+            }
+        }
+    }
+
+    private func legacy(_ frame: ButtonPressFrame) -> some View {
+        label
             .background(backgroundColor.opacity(frame.backgroundOpacity))
             .cornerRadius(cornerRadius)
             .overlay(
@@ -49,11 +74,6 @@ private struct StateAwareButtonStyleBody<Label: View>: View {
                 }
             )
             .scaleEffect(frame.scale)
-        if case .legacy = press {
-            drawn // the look before animate: no animation of its own
-        } else {
-            drawn.animation(frame.animation, value: pressed)
-        }
     }
 }
 
