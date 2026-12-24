@@ -171,10 +171,12 @@ extension View {
     /// This node as a moving View: a Button with `ViewPressStyle`, its label
     /// the node with the whole frame a touch target. `animate` / `animation`
     /// are as written (nil: not written). `enabled` false (a canTap or
-    /// userInteractionEnabled gate shut) keeps the node still and the Button
-    /// `.disabled`, so a touch on it goes to the views around it as a shut
-    /// tap's does today; inside, the parts keep the isEnabled they had
-    /// outside (a shut tap does not grey what it holds).
+    /// userInteractionEnabled gate shut) keeps the node still and lets no touch
+    /// land on it (`allowsHitTesting`), so a tap goes to the views around it
+    /// as a shut tap's does today; the Button stays enabled, so the parts
+    /// inside keep their isEnabled and the node its @State (the 2026-12-24
+    /// measurement: `.disabled` greyed the parts, a Button that comes and goes
+    /// lost the @State). The action is not called while the gate is shut.
     ///
     /// `onLongPress`: the node's own long press, beside the Button (a long
     /// press inside the Button's label would never win against it); the tap
@@ -205,6 +207,7 @@ private struct PressAnimatedTap<Content: View>: View {
                                         defaults: SwiftJsonUIConfiguration.shared.view)
         Button(action: {
             if longPressed { longPressed = false; return }
+            guard enabled else { return }
             // What the action changes is drawn as after today's onTapGesture: a
             // Button's action ran in a transaction that faded a text change over
             // ~0.3 s (the 2026-12-24 measurement). Only that animation is taken
@@ -218,7 +221,7 @@ private struct PressAnimatedTap<Content: View>: View {
         // (no action) does not take the next tap, one VoiceOver or a quick tap in a
         // scroll view makes without a pressed phase
         .buttonStyle(ViewPressStyle(press: press, pressBegan: { longPressed = false }, pressEnded: { longPressed = false }))
-        .disabled(!enabled)
+        .allowsHitTesting(enabled)
         .simultaneousGesture(LongPressGesture(minimumDuration: 0.5).onEnded { _ in
             longPressed = true
             onLongPress?()
