@@ -38,7 +38,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
-      JSONUI_CLI_MANIFEST_REF: 5eb98e46ad9e452150cf4c2b10599a969bed133f # jsonui-cli v2.6.18 (= 5eb98e46a): AttrCoerce.number reads a string by the one decimal pattern (JsonUINumber); shared/core/numeric_string_vectors.json
+      JSONUI_CLI_MANIFEST_REF: 4a8b311a9f2212794ccafcafdb8be7bbcdb9a97d # jsonui-cli release/2.6.26 (= 4a8b311a9, tagged v2.6.26 later): Button and View animate / animation (the press animation)
     steps:
       - uses: actions/checkout@v4
       - name: Verify sha256 against pinned manifest
