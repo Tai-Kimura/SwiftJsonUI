@@ -227,11 +227,52 @@ public struct DynamicEventHelper {
         return DynamicHelpers.getColor(raw, data: data)
     }
 
+    /// The types whose onClick moves when pressed (`animate` / `animation`
+    /// are declared on View only — not on SafeAreaView — as drawn: an HStack
+    /// or a VStack is a View).
+    private static let pressMotionTypes: Set<String> = ["view"]
+
+    /// Whether this node is a moving View (ViewPress.swift): an onClick View
+    /// this helper attaches a tap to that writes animate (not false) or
+    /// animation, or writes neither in an app whose View default moves
+    /// (`SwiftJsonUIConfiguration.shared.view.pressAnimate`). The background
+    /// slot and the tap both ask it.
+    static func pressMoves(_ component: DynamicComponent, data: [String: Any]) -> Bool {
+        guard let type = component.type,
+              pressMotionTypes.contains(TypeSynonyms.drawnType(type).lowercased()),
+              attachesTap(component, data: data) else { return false }
+        let attrs = component.typedAttributes(ViewAttributes.self)
+        if attrs.animate == false { return false }
+        if attrs.animate != nil || attrs.animation != nil { return true }
+        return SwiftJsonUIConfiguration.shared.view.pressAnimate
+    }
+
     /// Apply onTapGesture if onClick is defined
     /// Matches tool pattern: .onTapGesture { data.onClick?() }
     static func applyOnClick(_ view: AnyView, component: DynamicComponent, data: [String: Any]) -> AnyView {
         guard attachesTap(component, data: data) else { return view }
         let handlers = component.effectiveOnClickHandlers
+
+        // A moving View: a Button whose style shrinks the node and fades its
+        // background (ViewPress.swift). The tap's accessibility shape is the
+        // same rule: none keeps the children elements of their own.
+        if pressMoves(component, data: data) {
+            let attrs = component.typedAttributes(ViewAttributes.self)
+            let shape = TapAccessibility.shape(of: component)
+            let pressed = AnyView(
+                view.pressAnimatedTap(
+                    animate: attrs.animate,
+                    animation: ButtonPressAnimation.from(json: attrs.animation),
+                    enabled: !DynamicModifierHelper.stopsHitTesting(component, data: data),
+                    accessibility: shape == .unchanged || shape == nil ? .unchanged : .combine
+                ) {
+                    for handler in handlers {
+                        DynamicEventHelper.callWithId(handler, id: LayoutPath.viewId(of: component), data: data)
+                    }
+                }
+            )
+            return TapAccessibility.apply(pressed, component: component)
+        }
 
         var tapped = AnyView(
             view

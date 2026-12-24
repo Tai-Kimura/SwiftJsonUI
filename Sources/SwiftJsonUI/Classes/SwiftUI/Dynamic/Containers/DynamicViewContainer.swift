@@ -209,7 +209,9 @@ public struct DynamicViewContainer: View {
             // applyBackground) and codegen's Rectangle().fill painted it
             // (ticket 2026-11-08-ios-dynamic-empty-view-bound-background).
             let base = DynamicHelpers.getColor(component.commonString(\.background), data: data)
-            if let pressed = DynamicEventHelper.pressedBackgroundColor(component, data: data) {
+            if DynamicEventHelper.pressMoves(component, data: data) {
+                PressFill(base: base, pressed: DynamicEventHelper.pressedBackgroundColor(component, data: data))
+            } else if let pressed = DynamicEventHelper.pressedBackgroundColor(component, data: data) {
                 PressedFill(pressed: pressed, base: base)
             } else {
                 Rectangle()

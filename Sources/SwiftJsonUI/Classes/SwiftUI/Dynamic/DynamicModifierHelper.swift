@@ -442,6 +442,12 @@ public struct DynamicModifierHelper {
     /// pressed (jsonui-cli 1.9.0; PressedBackground.swift) — applyOnClick
     /// tracks the press.
     static func applyBackground(_ view: AnyView, base: Color?, component: DynamicComponent, data: [String: Any]) -> AnyView {
+        // A moving View fades its background (and its pressed colour) while
+        // pressed, at the opacity its style hands down (ViewPress.swift).
+        if DynamicEventHelper.pressMoves(component, data: data) {
+            return AnyView(view.pressBackground(base: base,
+                                                pressed: DynamicEventHelper.pressedBackgroundColor(component, data: data)))
+        }
         if let pressed = DynamicEventHelper.pressedBackgroundColor(component, data: data) {
             return AnyView(view.pressedBackground(pressed, base: base))
         }
