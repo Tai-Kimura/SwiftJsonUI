@@ -241,6 +241,10 @@ public struct DynamicEventHelper {
         guard let type = component.type,
               pressMotionTypes.contains(TypeSynonyms.drawnType(type).lowercased()),
               attachesTap(component, data: data) else { return false }
+        // The tap rule's none shape (a part operated on its own inside) stays as it
+        // is on iOS: inside a Button's label those parts lose their own
+        // accessibility elements (sjui's press_view? decides it the same way).
+        if TapAccessibility.shape(of: component) == .unchanged { return false }
         let attrs = component.typedAttributes(ViewAttributes.self)
         if attrs.animate == false { return false }
         // animation none (the name, or {type: none}) is today's View, as KotlinJsonUI and kjui draw it
@@ -266,7 +270,8 @@ public struct DynamicEventHelper {
                     animate: attrs.animate,
                     animation: ButtonPressAnimation.from(json: attrs.animation),
                     enabled: !DynamicModifierHelper.stopsHitTesting(component, data: data),
-                    accessibility: shape == .unchanged || shape == nil ? .unchanged : .combine
+                    accessibility: shape == .unchanged || shape == nil ? .unchanged : .combine,
+                    onLongPress: movingLongPress(component, data: data)
                 ) {
                     for handler in handlers {
                         DynamicEventHelper.callWithId(handler, id: LayoutPath.viewId(of: component), data: data)
@@ -299,6 +304,14 @@ public struct DynamicEventHelper {
 
     // MARK: - onLongPress support
 
+    /// A moving View's own long press, for pressAnimatedTap: the handler as
+    /// applyOnLongPress calls it, nil when there is none or the node is disabled.
+    static func movingLongPress(_ component: DynamicComponent, data: [String: Any]) -> (() -> Void)? {
+        if component.commonBool(\.enabled) == false { return nil }
+        guard let onLongPress = component.commonAny(\.onLongPress) else { return nil }
+        return { DynamicEventHelper.callWithId(onLongPress, id: LayoutPath.viewId(of: component), data: data) }
+    }
+
     /// Apply a long-press gesture if onLongPress is defined
     /// (common attribute, binding-only: "onLongPress": "@{handlerName}").
     /// Uses simultaneousGesture so it composes with Button actions and
@@ -306,6 +319,8 @@ public struct DynamicEventHelper {
     static func applyOnLongPress(_ view: AnyView, component: DynamicComponent, data: [String: Any]) -> AnyView {
         // Skip if component is disabled
         if component.commonBool(\.enabled) == false { return view }
+        // A moving View's long press is its Button's (pressAnimatedTap, movingLongPress)
+        if pressMoves(component, data: data) { return view }
 
         guard let onLongPress = component.commonAny(\.onLongPress) else { return view }
 

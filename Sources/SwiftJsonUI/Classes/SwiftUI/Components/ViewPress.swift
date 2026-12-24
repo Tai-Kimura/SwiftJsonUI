@@ -33,6 +33,10 @@ private struct JsonUIPressOpacityKey: EnvironmentKey {
     static let defaultValue: Double = 1
 }
 
+private struct JsonUIPressAnimationKey: EnvironmentKey {
+    static let defaultValue: Animation? = nil
+}
+
 extension EnvironmentValues {
     /// The opacity the background of a pressed moving View is drawn at (1 at
     /// rest); set by the moving View's style, read by `pressBackground`.
@@ -40,21 +44,33 @@ extension EnvironmentValues {
         get { self[JsonUIPressOpacityKey.self] }
         set { self[JsonUIPressOpacityKey.self] = newValue }
     }
+
+    /// How a moving View's background moves into its pressed or resting look
+    /// (nil: at once); set by the style, read by `pressBackground` / `PressFill`
+    /// for the background alone, so nothing else in the node is animated.
+    public var jsonUIPressAnimation: Animation? {
+        get { self[JsonUIPressAnimationKey.self] }
+        set { self[JsonUIPressAnimationKey.self] = newValue }
+    }
 }
 
 /// The style of a moving View: the whole label shrinks, and the pressed state
 /// and the background opacity go down to `pressBackground`.
 public struct ViewPressStyle: ButtonStyle {
     let press: ResolvedPressAnimation?
+    let pressBegan: (() -> Void)?
 
     /// `press` nil: the node does not move (a shut tap gate, `none`): the label
     /// is drawn at rest, and a pressed colour still shows (`jsonUIPressed`).
-    public init(press: ResolvedPressAnimation?) {
+    /// `pressBegan` is called as each press begins.
+    public init(press: ResolvedPressAnimation?, pressBegan: (() -> Void)? = nil) {
         self.press = press
+        self.pressBegan = pressBegan
     }
 
     public func makeBody(configuration: Configuration) -> some View {
         ViewPressStyleBody(label: configuration.label, isPressed: configuration.isPressed, press: press)
+            .onChange(of: configuration.isPressed) { _, pressed in if pressed { pressBegan?() } }
     }
 }
 
@@ -66,11 +82,16 @@ private struct ViewPressStyleBody<Label: View>: View {
 
     var body: some View {
         let frame = press?.frame(pressed: isPressed, reduceMotion: reduceMotion) ?? .rest
+        // The animation covers the shrink and the background's fade only: a
+        // change the tap makes inside the node (its text, its layout) is drawn
+        // at once, as on a View that does not move (the 2026-12-24 measurement:
+        // `.animation(_:value:)` on the whole label faded a text change over
+        // 100-300 ms after the release).
         label
             .environment(\.jsonUIPressed, isPressed)
             .environment(\.jsonUIPressOpacity, frame.backgroundOpacity)
-            .scaleEffect(frame.scale)
-            .animation(frame.animation, value: isPressed)
+            .environment(\.jsonUIPressAnimation, frame.animation)
+            .animation(frame.animation) { $0.scaleEffect(frame.scale) }
     }
 }
 
@@ -79,6 +100,7 @@ private struct ViewPressStyleBody<Label: View>: View {
 public struct PressBackground: ViewModifier {
     @Environment(\.jsonUIPressed) private var isPressed
     @Environment(\.jsonUIPressOpacity) private var opacity
+    @Environment(\.jsonUIPressAnimation) private var animation
     let base: Color?
     let pressed: Color?
 
@@ -88,7 +110,10 @@ public struct PressBackground: ViewModifier {
     }
 
     public func body(content: Content) -> some View {
-        content.background((isPressed ? (pressed ?? base) : base).map { $0.opacity(opacity) } ?? Color.clear)
+        content.background {
+            ((isPressed ? (pressed ?? base) : base).map { $0.opacity(opacity) } ?? Color.clear)
+                .animation(animation, value: isPressed)
+        }
     }
 }
 
@@ -105,8 +130,11 @@ public struct PressFill: View {
         self.pressed = pressed
     }
 
+    @Environment(\.jsonUIPressAnimation) private var animation
+
     public var body: some View {
         Rectangle().fill(((isPressed ? (pressed ?? base) : base) ?? Color.clear).opacity(opacity))
+            .animation(animation, value: isPressed)
     }
 }
 
@@ -133,11 +161,16 @@ extension View {
     /// `.disabled`, so a touch on it goes to the views around it as a shut
     /// tap's does today; inside, the parts keep the isEnabled they had
     /// outside (a shut tap does not grey what it holds).
+    ///
+    /// `onLongPress`: the node's own long press, beside the Button (a long
+    /// press inside the Button's label would never win against it); the tap
+    /// that ends a press a long press was recognised in is not the action.
     public func pressAnimatedTap(animate: Bool? = nil, animation: ButtonPressAnimation? = nil, enabled: Bool = true,
                                  accessibility: ViewPressAccessibility = .combine,
+                                 onLongPress: (() -> Void)? = nil,
                                  action: @escaping () -> Void) -> some View {
         PressAnimatedTap(content: self, animate: animate, animation: animation, enabled: enabled,
-                         accessibility: accessibility, action: action)
+                         accessibility: accessibility, onLongPress: onLongPress, action: action)
     }
 }
 
@@ -148,16 +181,23 @@ private struct PressAnimatedTap<Content: View>: View {
     let animation: ButtonPressAnimation?
     let enabled: Bool
     let accessibility: ViewPressAccessibility
+    let onLongPress: (() -> Void)?
     let action: () -> Void
+    /// A long press was recognised in the press that is going on.
+    @State private var longPressed = false
 
     var body: some View {
         let press = ButtonPress.resolve(animate: animate, animation: animation, canBeTapped: enabled,
                                         defaults: SwiftJsonUIConfiguration.shared.view)
-        Button(action: action) {
+        Button(action: { if longPressed { longPressed = false } else { action() } }) {
             content.contentShape(Rectangle()).environment(\.isEnabled, outerEnabled)
         }
-        .buttonStyle(ViewPressStyle(press: press))
+        .buttonStyle(ViewPressStyle(press: press, pressBegan: { longPressed = false }))
         .disabled(!enabled)
+        .simultaneousGesture(LongPressGesture(minimumDuration: 0.5).onEnded { _ in
+            longPressed = true
+            onLongPress?()
+        }, including: onLongPress == nil ? .subviews : .all)
         .modifier(ViewPressAccessibilityModifier(shape: accessibility))
     }
 }

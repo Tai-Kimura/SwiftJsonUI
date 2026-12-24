@@ -33,6 +33,8 @@ final class ViewPressTests: XCTestCase {
     }
 
     func testAnOnClickViewThatWritesAnimateOrAnimationMoves() throws {
+        XCTAssertTrue(try moves(#"{"type":"View","onClick":"@{go}","animate":true,"child":[{"type":"Label","text":"a"}]}"#), "a combine shape moves")
+        XCTAssertTrue(try moves(#"{"type":"View","onClick":"@{go}","animate":true,"onLongPress":"@{lp}"}"#), "its own long press keeps the shape")
         XCTAssertTrue(try moves(#"{"type":"View","onClick":"@{go}","animate":true}"#))
         XCTAssertTrue(try moves(#"{"type":"View","onClick":"@{go}","animation":"scale"}"#))
         XCTAssertTrue(try moves(#"{"type":"View","onClick":"@{go}","animation":{"type":"scale","scale":0.9}}"#))
@@ -54,6 +56,11 @@ final class ViewPressTests: XCTestCase {
         XCTAssertFalse(try moves(#"{"type":"Label","text":"a","onClick":"@{go}","animate":true}"#))
         XCTAssertFalse(try moves(#"{"type":"Image","onClick":"@{go}","animate":true}"#))
         XCTAssertFalse(try moves(#"{"type":"SafeAreaView","onClick":"@{go}","animate":true}"#), "animate is declared on View only")
+        // a part operated on its own inside (the tap rule's none shape) keeps today's View on iOS
+        XCTAssertFalse(try moves(#"{"type":"View","onClick":"@{go}","animate":true,"child":[{"type":"Button","text":"b","onClick":"@{b}"}]}"#))
+        XCTAssertFalse(try moves(#"{"type":"View","onClick":"@{go}","animation":"scale","child":[{"type":"TextField"}]}"#))
+        XCTAssertFalse(try moves(#"{"type":"View","onClick":"@{go}","animate":true,"child":[{"type":"ScrollView","child":[{"type":"Label","text":"a"}]}]}"#))
+        XCTAssertFalse(try moves(#"{"type":"View","onClick":"@{go}","animate":true,"child":[{"type":"MyCard"}]}"#), "an app's own component counts as operable")
     }
 
     func testTheViewDefaultMovesAViewThatWritesNeither() throws {
@@ -71,4 +78,17 @@ final class ViewPressTests: XCTestCase {
         XCTAssertNil(ButtonPress.resolve(animate: nil, animation: ButtonPressAnimation.none, canBeTapped: true, defaults: view))
     }
     #endif
+
+    func testAMovingViewHandsItsLongPressToTheButton() throws {
+        let lp = try JSONDecoder().decode(DynamicComponent.self, from: Data(#"{"type":"View","onClick":"@{go}","animate":true,"onLongPress":"@{lp}"}"#.utf8))
+        var calls = 0
+        let data: [String: Any] = ["go": { } as () -> Void, "lp": { calls += 1 } as () -> Void]
+        let handed = try XCTUnwrap(DynamicEventHelper.movingLongPress(lp, data: data))
+        handed()
+        XCTAssertEqual(calls, 1)
+        let off = try JSONDecoder().decode(DynamicComponent.self, from: Data(#"{"type":"View","onClick":"@{go}","animate":true,"onLongPress":"@{lp}","enabled":false}"#.utf8))
+        XCTAssertNil(DynamicEventHelper.movingLongPress(off, data: data))
+        let none = try JSONDecoder().decode(DynamicComponent.self, from: Data(#"{"type":"View","onClick":"@{go}","animate":true}"#.utf8))
+        XCTAssertNil(DynamicEventHelper.movingLongPress(none, data: data))
+    }
 }
