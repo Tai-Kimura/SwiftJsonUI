@@ -59,18 +59,28 @@ extension EnvironmentValues {
 public struct ViewPressStyle: ButtonStyle {
     let press: ResolvedPressAnimation?
     let pressBegan: (() -> Void)?
+    let pressEnded: (() -> Void)?
 
     /// `press` nil: the node does not move (a shut tap gate, `none`): the label
     /// is drawn at rest, and a pressed colour still shows (`jsonUIPressed`).
-    /// `pressBegan` is called as each press begins.
-    public init(press: ResolvedPressAnimation?, pressBegan: (() -> Void)? = nil) {
+    /// `pressBegan` is called as each press begins, `pressEnded` after each
+    /// press ends and its action (if any) has run.
+    public init(press: ResolvedPressAnimation?, pressBegan: (() -> Void)? = nil, pressEnded: (() -> Void)? = nil) {
         self.press = press
         self.pressBegan = pressBegan
+        self.pressEnded = pressEnded
     }
 
     public func makeBody(configuration: Configuration) -> some View {
         ViewPressStyleBody(label: configuration.label, isPressed: configuration.isPressed, press: press)
-            .onChange(of: configuration.isPressed) { _, pressed in if pressed { pressBegan?() } }
+            .onChange(of: configuration.isPressed) { _, pressed in
+                if pressed {
+                    pressBegan?()
+                } else {
+                    // after the release has had its action (or none, released outside)
+                    DispatchQueue.main.async { pressEnded?() }
+                }
+            }
     }
 }
 
@@ -110,9 +120,13 @@ public struct PressBackground: ViewModifier {
     }
 
     public func body(content: Content) -> some View {
+        // The closure form does not reach into the safe area, where
+        // `.background(color)` (a ShapeStyle) does by default: ignoresSafeArea
+        // keeps a View on a screen edge painted there as today's View is.
         content.background {
             ((isPressed ? (pressed ?? base) : base).map { $0.opacity(opacity) } ?? Color.clear)
                 .animation(animation, value: isPressed)
+                .ignoresSafeArea()
         }
     }
 }
@@ -189,10 +203,21 @@ private struct PressAnimatedTap<Content: View>: View {
     var body: some View {
         let press = ButtonPress.resolve(animate: animate, animation: animation, canBeTapped: enabled,
                                         defaults: SwiftJsonUIConfiguration.shared.view)
-        Button(action: { if longPressed { longPressed = false } else { action() } }) {
+        Button(action: {
+            if longPressed { longPressed = false; return }
+            // What the action changes is drawn as after today's onTapGesture: a
+            // Button's action ran in a transaction that faded a text change over
+            // ~0.3 s (the 2026-12-24 measurement). Only that animation is taken
+            // away — the app's own withAnimation and .animation(_:value:) inside
+            // still animate (disablesAnimations would stop them too).
+            withTransaction(Transaction(animation: nil)) { action() }
+        }) {
             content.contentShape(Rectangle()).environment(\.isEnabled, outerEnabled)
         }
-        .buttonStyle(ViewPressStyle(press: press, pressBegan: { longPressed = false }))
+        // the mark ends with the press it was set in: a long press released outside
+        // (no action) does not take the next tap, one VoiceOver or a quick tap in a
+        // scroll view makes without a pressed phase
+        .buttonStyle(ViewPressStyle(press: press, pressBegan: { longPressed = false }, pressEnded: { longPressed = false }))
         .disabled(!enabled)
         .simultaneousGesture(LongPressGesture(minimumDuration: 0.5).onEnded { _ in
             longPressed = true

@@ -45,7 +45,10 @@ private struct StateAwareButtonStyleBody<Label: View>: View {
             // on a Button that does not move (ViewPressStyle, the 2026-12-24
             // measurement).
             label
-                .background { backgroundColor.opacity(frame.backgroundOpacity).animation(frame.animation, value: pressed) }
+                .background {
+                    // ignoresSafeArea: as `.background(color)` (a ShapeStyle) reaches into it
+                    backgroundColor.opacity(frame.backgroundOpacity).animation(frame.animation, value: pressed).ignoresSafeArea()
+                }
                 .cornerRadius(cornerRadius)
                 .overlay(border)
                 .animation(frame.animation) { $0.scaleEffect(frame.scale) }
