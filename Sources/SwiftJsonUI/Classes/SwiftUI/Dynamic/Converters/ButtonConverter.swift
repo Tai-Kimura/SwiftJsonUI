@@ -352,6 +352,18 @@ public struct ButtonConverter {
 }
 
 extension ButtonConverter {
+    /// The press animation as written (nil: the app's button default), and
+    /// whether the Button can be tapped: one that writes either does not move
+    /// while canTap or userInteractionEnabled is false, as codegen passes it.
+    static func pressInputs(_ component: DynamicComponent, data: [String: Any])
+        -> (animate: Bool?, animation: ButtonPressAnimation?, enabled: Bool) {
+        let attrs = component.typedAttributes(ButtonAttributes.self)
+        return (attrs.animate,
+                ButtonPressAnimation.from(json: attrs.animation),
+                DynamicEventHelper.tapGateOpen(component, data: data)
+                    && !DynamicModifierHelper.stopsHitTesting(component, data: data))
+    }
+
     /// Where a Button's text sits across it: `textAlign` (Left / Center /
     /// Right), default the centre — the SSoT places a Button's text
     /// horizontally by textAlign alone (ruling 2026-09-27). Until
@@ -366,18 +378,6 @@ extension ButtonConverter {
     /// Label declares the lower case too, so a Button's `left` parsed as
     /// declared by Label's declaration. Ticket
     /// sjui-button-textalign-read-case-insensitively.
-    /// The press animation as written (nil: the app's button default), and
-    /// whether the Button can be tapped: one that writes either does not move
-    /// while canTap or userInteractionEnabled is false, as codegen passes it.
-    static func pressInputs(_ component: DynamicComponent, data: [String: Any])
-        -> (animate: Bool?, animation: ButtonPressAnimation?, enabled: Bool) {
-        let attrs = component.typedAttributes(ButtonAttributes.self)
-        return (attrs.animate,
-                ButtonPressAnimation.from(json: attrs.animation),
-                DynamicEventHelper.tapGateOpen(component, data: data)
-                    && !DynamicModifierHelper.stopsHitTesting(component, data: data))
-    }
-
     static func buttonTextAlignment(_ component: DynamicComponent) -> HorizontalAlignment {
         switch component.typedAttributes(ButtonAttributes.self).textAlign {
         case .known(.left)?: return .leading

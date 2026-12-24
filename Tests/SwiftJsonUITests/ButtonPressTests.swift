@@ -49,6 +49,17 @@ final class ButtonPressTests: XCTestCase {
         XCTAssertEqual(ButtonPressAnimation.from(json: "scale"), .scale())
         XCTAssertEqual(ButtonPressAnimation.from(json: "none"), ButtonPressAnimation.none)
         XCTAssertEqual(ButtonPressAnimation.from(json: "brand"), .named("brand"))
+        // a JSONSerialization 1 / 0 is a number, not "not written" (an NSNumber a Bool cast also matches)
+        let parsed = try! JSONSerialization.jsonObject(with: Data(#"{"type":"scale","scale":1,"opacity":0,"duration":0}"#.utf8))
+        XCTAssertEqual(ButtonPressAnimation.from(json: parsed), .scale(scale: 1, opacity: 0, duration: 0))
+        let whole = try! JSONSerialization.jsonObject(with: Data(#"{"type":"scale","scale":1.0,"opacity":1}"#.utf8))
+        XCTAssertEqual(ButtonPressAnimation.from(json: whole), .scale(scale: 1, opacity: 1, duration: 100))
+        XCTAssertEqual(ButtonPressAnimation.from(json: ["type": "scale", "scale": true]), .scale(), "a Bool is no number")
+        // held in KotlinJsonUI's ranges: scale 0.5...1.5, opacity 0...1, duration 0...1000
+        let wide = try! JSONSerialization.jsonObject(with: Data(#"{"type":"scale","scale":3,"opacity":-1,"duration":5000}"#.utf8))
+        XCTAssertEqual(ButtonPressAnimation.from(json: wide), .scale(scale: 1.5, opacity: 0, duration: 1000))
+        let narrow = try! JSONSerialization.jsonObject(with: Data(#"{"type":"scale","scale":0.1,"opacity":2,"duration":-5}"#.utf8))
+        XCTAssertEqual(ButtonPressAnimation.from(json: narrow), .scale(scale: 0.5, opacity: 1, duration: 0))
         XCTAssertEqual(ButtonPressAnimation.from(json: ["type": "none"]), ButtonPressAnimation.none)
         XCTAssertEqual(ButtonPressAnimation.from(json: ["type": "scale", "scale": 0.9, "opacity": 0.7, "duration": 150]),
                        .scale(scale: 0.9, opacity: 0.7, duration: 150))

@@ -54,13 +54,16 @@ public enum ButtonPressAnimation: Equatable {
             switch object["type"] as? String {
             case "none": return ButtonPressAnimation.none
             case "scale":
-                func number(_ key: String) -> Double? {
-                    if let n = object[key] as? NSNumber, !(object[key] is Bool) { return n.doubleValue }
-                    return nil
+                // JsonUINumber: a JSONSerialization 1 / 0 is an NSNumber that `is Bool` also
+                // matches, so a plain cast took `scale: 1` for "not written". Each value is held
+                // in the range KotlinJsonUI holds it in (scale 0.5...1.5, opacity 0...1,
+                // duration 0...1000 ms).
+                func number(_ key: String, _ range: ClosedRange<Double>) -> Double? {
+                    JsonUINumber.of(object[key]).map { min(max($0, range.lowerBound), range.upperBound) }
                 }
-                return .scale(scale: CGFloat(number("scale") ?? 0.95),
-                              opacity: number("opacity") ?? 0.8,
-                              duration: number("duration") ?? 100)
+                return .scale(scale: CGFloat(number("scale", 0.5...1.5) ?? 0.95),
+                              opacity: number("opacity", 0...1) ?? 0.8,
+                              duration: number("duration", 0...1000) ?? 100)
             default: return nil // the validator names an object without its type
             }
         default:
@@ -127,8 +130,8 @@ public enum ButtonPress {
     private static var warned = Set<String>()
     private static let lock = NSLock()
 
-    /// Test hook: receives the warning for a name nothing registered.
-    public static var warningSink: ((String) -> Void)?
+    /// Test hook (@testable): receives the warning for a name nothing registered.
+    static var warningSink: ((String) -> Void)?
 
     static func register(_ name: String, _ frame: @escaping (ButtonPressPhase) -> ButtonPressFrame) {
         lock.lock(); registry[name] = frame; lock.unlock()
@@ -139,8 +142,8 @@ public enum ButtonPress {
         return registry[name]
     }
 
-    /// Test hook: forget the registered names and the names warned about.
-    public static func resetForTest() {
+    /// Test hook (@testable): forget the registered names and the names warned about.
+    static func resetForTest() {
         lock.lock(); registry.removeAll(); warned.removeAll(); lock.unlock()
     }
 
